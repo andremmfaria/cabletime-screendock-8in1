@@ -3,13 +3,13 @@
 
 use anyhow::{Context, Result};
 
-use crate::adapters::display::{recover, RecoveryOutcome, SystemDisplayProvider};
-use crate::core::display_policy::{decide, place_for_backend, place_monitor};
-use crate::core::reconfig::LiveSettings;
-use crate::core::types::DisplayDecision;
-use crate::ports::display::DisplayProvider;
 use crate::utils::config::Config;
-use crate::utils::types::{DisplayMode, VirtualDisplayConfig};
+use crate::utils::config::{DisplayMode, VirtualDisplayConfig};
+use screendock_capture::adapters::display::{recover, RecoveryOutcome, SystemDisplayProvider};
+use screendock_capture::core::display_policy::{decide, place_for_backend, place_monitor};
+use screendock_capture::core::reconfig::LiveSettings;
+use screendock_capture::core::types::DisplayDecision;
+use screendock_capture::ports::display::DisplayProvider;
 
 use super::types::{VdisplayAction, VdisplayArgs};
 

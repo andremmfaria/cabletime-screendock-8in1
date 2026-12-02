@@ -12,7 +12,16 @@ screendock-link = { workspace = true }
 # fake_dock: the dock's JSON messages.
 serde_json = { workspace = true }
 
-# display: an X11 client to probe and paint on the servers it starts.
+# display: an X11 client to probe and paint on the servers it starts; the sway and mutter helpers
+# start process groups and write PNG files. The capture crate is optional: only the crates that
+# drive compositors turn on `linux-display`, so the link crate's test tree never lists it.
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = { workspace = true }
 tempfile = { workspace = true }
+libc = { workspace = true }
+png = { workspace = true }
+screendock-capture = { workspace = true, optional = true }
+
+[features]
+default = []
+linux-display = ["dep:screendock-capture"]

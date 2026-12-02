@@ -2,15 +2,11 @@
 //!
 //! Exposed as a library (in addition to the `screendockd` binary) so integration tests under
 //! `tests/` can exercise individual modules directly. See `docs/architecture.md` for the
-//! overall architecture; this crate implements device discovery, HID
-//! wire framing, hidraw I/O, the MI_00 dock session (heartbeat, reader and handshake), the
-//! hardware validation routines, screen capture, H.264 encoding and the daemon loop.
+//! overall architecture; this crate holds the command line, the hardware validation routines
+//! and the config file loading, and composes `screendock-link` (the dock side) with
+//! `screendock-capture` (the screen side) into the daemon.
 
-pub mod adapters;
-pub mod app;
 pub mod cli;
-pub mod core;
-pub mod ports;
 #[cfg(feature = "tools")]
 pub mod tools;
 pub mod utils;

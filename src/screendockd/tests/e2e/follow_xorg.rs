@@ -9,13 +9,13 @@
 use std::ops::Deref;
 use std::time::{Duration, Instant};
 
+use screendock_capture::adapters::display::{RecoveryStore, SystemDisplayProvider};
 use screendock_link::pipeline::PipelineReport;
 use screendock_link::ports::frame_source::CaptureArea;
 use screendock_link::ports::frame_source::Rect;
 use screendock_link::protocol::control::{ControlRequest, ControlResponse};
 use screendock_link::protocol::framing::PictureSize;
 use screendock_testkit::fake_dock::FakeDock;
-use screendockd::adapters::display::{RecoveryStore, SystemDisplayProvider};
 
 use crate::follow_rig::{rig_with, wait_for, Rig};
 use crate::support::{require_xorg, xrandr, XorgDummy};
@@ -51,7 +51,7 @@ impl XorgRig {
     /// dialog does.
     fn change_mode_with_xrandr(&self) {
         let d = &self.xorg.display;
-        let output = &screendockd::adapters::display::x11_facts(Some(d))
+        let output = &screendock_capture::adapters::display::x11_facts(Some(d))
             .unwrap()
             .outputs[1]
             .name;
@@ -173,7 +173,7 @@ fn turning_the_monitor_off_with_xrandr_reverts_the_daemon_to_mirror() {
     let Some(rig) = rig(true) else { return };
     wait_for("video", || rig.dock.video_stats().messages > 5);
     let d = &rig.xorg.display;
-    let output = screendockd::adapters::display::x11_facts(Some(d))
+    let output = screendock_capture::adapters::display::x11_facts(Some(d))
         .unwrap()
         .outputs[1]
         .name

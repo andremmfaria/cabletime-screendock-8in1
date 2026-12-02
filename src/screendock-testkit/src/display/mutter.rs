@@ -13,7 +13,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::MutexGuard;
 use std::time::{Duration, Instant};
 
-use screendockd::adapters::display::probe_screencast;
+use screendock_capture::adapters::display::probe_screencast;
 
 pub struct MutterHeadless {
     children: Vec<Child>,

@@ -3,8 +3,8 @@
 use anyhow::{bail, Context, Result};
 
 use super::types::CaptureArgs;
-use crate::adapters::capture::{create_backend, detect_session};
 use crate::utils::config::Config;
+use screendock_capture::adapters::capture::{create_backend, detect_session};
 
 pub(super) fn run(args: CaptureArgs, config: &Config) -> Result<()> {
     if args.frames == 0 {

@@ -10,17 +10,17 @@ use anyhow::{Context, Result};
 use signal_hook::consts::SIGHUP;
 use signal_hook::iterator::Signals;
 
-use crate::adapters::capture::source::CaptureSource;
-use crate::adapters::capture::{create_backend, create_backend_at, WatchedSource};
-use crate::adapters::display::SystemDisplayProvider;
-use crate::app::monitor::{MonitorManager, MonitorPipeline};
-use crate::app::pipeline::EncoderPipeline;
-use crate::app::supervisor::{PipelineHandle, ReloadFn, Supervisor};
-use crate::core::reconfig::LiveSettings;
-use crate::ports::capture::CaptureError;
-use crate::ports::command::Command;
 use crate::utils::config::Config;
-use crate::utils::types::FallbackPolicy;
+use crate::utils::config::FallbackPolicy;
+use screendock_capture::adapters::capture::source::CaptureSource;
+use screendock_capture::adapters::capture::{create_backend, create_backend_at, WatchedSource};
+use screendock_capture::adapters::display::SystemDisplayProvider;
+use screendock_capture::app::monitor::{MonitorManager, MonitorPipeline};
+use screendock_capture::app::pipeline::EncoderPipeline;
+use screendock_capture::app::supervisor::{PipelineHandle, ReloadFn, Supervisor};
+use screendock_capture::core::reconfig::LiveSettings;
+use screendock_capture::ports::capture::CaptureError;
+use screendock_capture::ports::command::Command;
 use screendock_link::adapters::control::{socket_path, ControlServer};
 use screendock_link::adapters::encode::create_encoder;
 use screendock_link::adapters::transport::edid_cache::{

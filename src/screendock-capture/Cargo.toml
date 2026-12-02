@@ -1,0 +1,51 @@
+[package]
+name = "screendock-capture"
+version.workspace = true
+edition.workspace = true
+description = "Screen capture side of the unofficial ScreenDock driver: capture backends, virtual monitors, live settings and the supervisor. Linux only. Not affiliated with or endorsed by CableTime."
+license.workspace = true
+
+[dependencies]
+# The frame source port, the encoder pipeline, the config sections and the control protocol.
+screendock-link = { workspace = true }
+# Typed error enums in the capture, display and reconfig modules derive via thiserror.
+thiserror = { workspace = true }
+# utils/types.rs: the capture and virtual monitor sections deserialize from the daemon's config.
+serde = { workspace = true }
+# adapters/display/sway_ipc.rs and recovery.rs: JSON messages and the recovery file.
+serde_json = { workspace = true }
+# adapters/display/portal.rs: the XDG state directory for the portal token.
+dirs = { workspace = true }
+# Spans and events of the capture, display and supervisor loops.
+tracing = { workspace = true }
+# adapters/capture/x11_shm.rs and adapters/display: pure-Rust X11 client with the MIT-SHM and
+# RandR extensions; needs no system libs.
+x11rb = { workspace = true }
+# Anonymous shared-memory segment (memfd) handed to the X server for XShm captures, and the
+# mapping used to read it.
+rustix = { workspace = true }
+memmap2 = { workspace = true }
+# Wayland capture (feature `capture-wayland`): xdg-desktop-portal ScreenCast via ashpd, frames
+# consumed from PipeWire. Needs libpipewire-0.3 dev files at build time.
+ashpd = { workspace = true, optional = true }
+pipewire = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+# adapters/display/mutter.rs: calls to org.gnome.Mutter.ScreenCast on the session bus. ashpd
+# already depends on zbus, so this adds no new crate to the build, only direct use of it.
+zbus = { workspace = true, optional = true }
+
+[features]
+default = []
+capture-wayland = ["dep:ashpd", "dep:pipewire", "dep:tokio", "dep:zbus"]
+
+[dev-dependencies]
+tempfile = { workspace = true }
+# tests/capture reads PNG files written by the frame writer.
+png = { workspace = true }
+# The compositor helpers need the capture crate, so the testkit feature names it back: a
+# dev-dependency cycle that links one copy of this crate into the integration tests.
+screendock-testkit = { workspace = true, features = ["linux-display"] }
+
+[[test]]
+name = "capture"
+path = "tests/capture/main.rs"

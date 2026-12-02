@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use thiserror::Error;
 
-use crate::ports::capture::CaptureError;
+use screendock_capture::ports::capture::CaptureError;
 use screendock_link::core::session::{SessionError, SessionSettings, SessionStats};
 use screendock_link::ports::encode::EncodeError;
 use screendock_link::ports::transport::TransportError;

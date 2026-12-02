@@ -7,6 +7,14 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use screendock_capture::adapters::capture::source::CaptureSource;
+use screendock_capture::adapters::display::SystemDisplayProvider;
+use screendock_capture::app::monitor::{MonitorManager, MonitorPipeline};
+use screendock_capture::app::pipeline::EncoderPipeline;
+use screendock_capture::app::supervisor::Supervisor;
+use screendock_capture::core::reconfig::LiveSettings;
+use screendock_capture::ports::capture::{CaptureBackend, CaptureError};
+use screendock_capture::ports::command::Command;
 use screendock_link::adapters::encode::prerecorded::PrerecordedEncoder;
 use screendock_link::core::session::SessionSettings;
 use screendock_link::pipeline::dock::run;
@@ -20,16 +28,8 @@ use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget, Frame, Pi
 use screendock_link::protocol::control::{ControlRequest, ControlResponse};
 use screendock_link::protocol::framing::PictureSize;
 use screendock_testkit::fake_dock::{FakeDock, FakeDockConfig};
-use screendockd::adapters::capture::source::CaptureSource;
-use screendockd::adapters::display::SystemDisplayProvider;
-use screendockd::app::monitor::{MonitorManager, MonitorPipeline};
-use screendockd::app::pipeline::EncoderPipeline;
-use screendockd::app::supervisor::Supervisor;
-use screendockd::core::reconfig::LiveSettings;
-use screendockd::ports::capture::{CaptureBackend, CaptureError};
-use screendockd::ports::command::Command;
 use screendockd::utils::config::load_from_path;
-use screendockd::utils::types::DisplayMode;
+use screendockd::utils::config::DisplayMode;
 
 struct Tracking {
     targets: Arc<Mutex<Vec<CaptureTarget>>>,

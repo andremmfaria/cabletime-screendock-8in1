@@ -30,7 +30,7 @@ Not covered:
 
 The architecture is described in [architecture.md](architecture.md): one process, a video loop (capture, encode, frame, write) on the calling thread, a dock session on MI_00 (heartbeat, reader and controller threads), and a supervisor thread that owns the live settings and serves the control socket. The crate is layered `utils`, `protocol`, `ports`, `core`, `adapters`, `app`, `cli`, with `tools` as a satellite. The import rules of each layer are in the layering table of that page.
 
-The code is two crates in the cargo workspace rooted at `src/Cargo.toml`: `src/screendock-link`, the dock side (protocol, session, transport, encode, control, pipeline), and `src/screendockd`, with a library and a thin binary, which holds capture, display, the supervisor, the command line and the daemon. The repository layout:
+The code is five crates in the cargo workspace rooted at `src/Cargo.toml`: `src/screendock-link`, the dock side (protocol, session, transport, encode, control, pipeline); `src/screendock-capture`, the screen side (capture, virtual monitors, live settings, the supervisor); `src/screendockd`, with a library and a thin binary, which holds the command line, the hardware validation tools and the config file loading; `src/screendockctl`, the control client; and `src/screendock-testkit`, the test support. The repository layout:
 
 ```text
 config/screendock_cfg.toml   default config, also packaged to /etc/screendockd/
@@ -38,7 +38,10 @@ deploy/                      udev rule, systemd user unit, package check, size c
 docs/                        project pages and research/
 src/Cargo.toml              the workspace root: version and shared dependency versions
 src/screendock-link/         the dock side crate (src/, tests/)
+src/screendock-capture/      the screen side crate (src/, tests/)
 src/screendockd/             the daemon crate (src/, tests/)
+src/screendockctl/           the control client crate (src/, tests/)
+src/screendock-testkit/      test support: simulated dock, display helpers
 .github/workflows/           CI, tag release, packaging
 ```
 

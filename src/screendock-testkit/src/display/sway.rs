@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use screendockd::adapters::display::SwayIpc;
+use screendock_capture::adapters::display::SwayIpc;
 
 pub struct SwayHeadless {
     child: Child,

@@ -3,17 +3,17 @@
 //! from it match what `xrandr` reports.
 
 use crate::support::{require_xorg, xrandr, Painter, XorgDummy};
-use screendock_link::ports::frame_source::Rect;
-use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget};
-use screendockd::adapters::capture::x11_shm::X11ShmCapture;
-use screendockd::adapters::display::{
+use screendock_capture::adapters::capture::x11_shm::X11ShmCapture;
+use screendock_capture::adapters::display::{
     recover, x11_facts, RecoveryOutcome, RecoveryStore, SystemDisplayProvider,
 };
-use screendockd::ports::capture::CaptureBackend;
-use screendockd::ports::display::{
+use screendock_capture::ports::capture::CaptureBackend;
+use screendock_capture::ports::display::{
     DisplayProvider, DisplayServer, ExtendBackend, MonitorName, MonitorSpec, OutputId,
     VirtualMonitor, X11Tier,
 };
+use screendock_link::ports::frame_source::Rect;
+use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget};
 
 #[test]
 fn dummy_server_facts_describe_the_active_output_and_a_spare_one() {

@@ -11,20 +11,22 @@ use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use crate::support::{require_mutter, shipped_settings, MutterHeadless};
-use screendock_link::ports::frame_source::Rect;
-use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget, Frame, PixelFormat};
-use screendockd::adapters::capture::wayland_portal::WaylandPortalCapture;
-use screendockd::adapters::display::{
+use screendock_capture::adapters::capture::wayland_portal::WaylandPortalCapture;
+use screendock_capture::adapters::display::{
     MutterVirtualDisplay, SystemDisplayProvider, ZbusMutterConnector,
 };
-use screendockd::app::monitor::MonitorManager;
-use screendockd::core::display_policy::{decide, DisplayDecision};
-use screendockd::core::reconfig::{plan_change_with, LiveSettings, PlanOptions, SettingsPatch};
-use screendockd::ports::capture::CaptureBackend;
-use screendockd::ports::display::{DisplayProvider, DisplayServer, ExtendBackend};
-use screendockd::ports::display::{MonitorName, MonitorSpec, VirtualDisplay};
-use screendockd::utils::config::VirtualDisplayConfig;
-use screendockd::utils::types::DisplayMode;
+use screendock_capture::app::monitor::MonitorManager;
+use screendock_capture::core::display_policy::{decide, DisplayDecision};
+use screendock_capture::core::reconfig::{
+    plan_change_with, LiveSettings, PlanOptions, SettingsPatch,
+};
+use screendock_capture::ports::capture::CaptureBackend;
+use screendock_capture::ports::display::{DisplayProvider, DisplayServer, ExtendBackend};
+use screendock_capture::ports::display::{MonitorName, MonitorSpec, VirtualDisplay};
+use screendock_capture::utils::config::VirtualDisplayConfig;
+use screendock_capture::utils::types::DisplayMode;
+use screendock_link::ports::frame_source::Rect;
+use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget, Frame, PixelFormat};
 
 const FRAME_WAIT: Duration = Duration::from_secs(60);
 

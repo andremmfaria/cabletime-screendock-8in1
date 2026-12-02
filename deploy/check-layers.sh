@@ -64,7 +64,7 @@ for root in "${roots[@]}"; do
     rule "$root" tools 'crate::adapters\b' tools/bench.rs tools/heartbeat_loop.rs tools/validation.rs
 
     # Boundaries between the crates: the link crate and the control client hold nothing that only builds on Linux, so their
-    # manifests must not name the capture side dependencies, the daemon or a later crate, and `libc`
+    # manifests must not name the capture side dependencies, the capture crate, the daemon or a later crate, and `libc`
     # may only appear in the `cfg(unix)` table.
     if [ "$(basename "$root")" = screendock-link ] || [ "$(basename "$root")" = screendockctl ]; then
         if grep -nE '^(x11rb|rustix|memmap2|signal-hook|zbus|pipewire|ashpd|tokio|screendockd|screendock-capture)[[:space:]]*=' "$root/Cargo.toml"; then
@@ -81,11 +81,36 @@ for root in "${roots[@]}"; do
             fail=1
         fi
     fi
-    # The test support crate sits beside the others: it names the link crate only, and the Linux only
-    # crates it uses for the display helpers stay inside a target table.
+    # The capture crate sits on the link crate: it never names the daemon or the control client.
+    if [ "$(basename "$root")" = screendock-capture ]; then
+        if grep -nE '^(screendockd|screendockctl)[[:space:]]*=' "$root/Cargo.toml"; then
+            echo "layer violation: ${root#"$repo"/}/Cargo.toml names a crate above the capture crate"
+            fail=1
+        fi
+        if grep -rnE '\bscreendockd::' "$root/src" "$root/tests" --include='*.rs' >/dev/null 2>&1; then
+            echo "layer violation: ${root#"$repo"/} names the daemon crate"
+            grep -rnE '\bscreendockd::' "$root/src" "$root/tests" --include='*.rs'
+            fail=1
+        fi
+    fi
+    # The widget library and the hub draw their own frames: they never name the capture crate.
+    if [ "$(basename "$root")" = screendock-widgets ] || [ "$(basename "$root")" = screendock-hub ]; then
+        if grep -nE '^screendock-capture[[:space:]]*=' "$root/Cargo.toml" ||
+            grep -rnE '\bscreendock_capture::' "$root/src" "$root/tests" --include='*.rs' 2>/dev/null; then
+            echo "layer violation: ${root#"$repo"/} names the capture crate"
+            fail=1
+        fi
+    fi
+    # The test support crate sits beside the others: it names the link crate, and the capture crate
+    # only as an optional dependency behind its `linux-display` feature. The Linux only crates it
+    # uses for the display helpers stay inside a target table.
     if [ "$(basename "$root")" = screendock-testkit ]; then
-        if grep -nE '^(screendockd|screendock-capture|screendockctl)[[:space:]]*=' "$root/Cargo.toml"; then
+        if grep -nE '^(screendockd|screendockctl)[[:space:]]*=' "$root/Cargo.toml"; then
             echo "layer violation: ${root#"$repo"/}/Cargo.toml names a crate the test support crate must not have"
+            fail=1
+        fi
+        if grep -E '^screendock-capture[[:space:]]*=' "$root/Cargo.toml" | grep -qv 'optional = true'; then
+            echo "layer violation: ${root#"$repo"/}/Cargo.toml names the capture crate without making it optional"
             fail=1
         fi
         if awk '/^\[/ { target = ($0 ~ /^\[target\./) } /^(x11rb|rustix|memmap2|signal-hook|zbus|pipewire|ashpd|tokio)[[:space:]]*=/ && !target { bad = 1 } END { exit !bad }' "$root/Cargo.toml"; then

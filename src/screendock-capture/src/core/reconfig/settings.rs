@@ -1,25 +1,11 @@
-//! Building [`LiveSettings`] from the config and applying a [`SettingsPatch`] to them.
+//! Building [`LiveSettings`] from the config sections and applying a [`SettingsPatch`] to them.
 
 use super::types::{
     LiveSettings, LiveSources, SettingsError, SettingsPatch, MAX_BITRATE_KBPS, MAX_COORDINATE,
     MAX_FPS, MAX_KEYFRAME_INTERVAL, MAX_NAME_LEN, MAX_VBV_BUFFER_MS,
 };
-use crate::utils::config::Config;
 use screendock_link::ports::encode::{EncoderSettings, DEFAULT_FPS};
 use screendock_link::protocol::display::{DisplayGeometry, Orientation};
-
-impl TryFrom<&Config> for LiveSettings {
-    type Error = SettingsError;
-
-    fn try_from(config: &Config) -> Result<Self, Self::Error> {
-        Self::from_sources(LiveSources {
-            display: config.display.clone(),
-            capture: config.capture.clone(),
-            encode: config.encode.clone(),
-            virtual_display: config.virtual_display.clone(),
-        })
-    }
-}
 
 impl LiveSettings {
     /// Builds the settings from the config sections, validating the picture size.
@@ -219,7 +205,6 @@ impl SettingsPatch {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::utils::config::load_from_path;
     use crate::utils::types::DisplayMode;
     use screendock_link::protocol::display::DisplayError;
     use screendock_link::utils::types::{PictureSize, X264Preset};
@@ -424,13 +409,5 @@ mod tests {
         live.fps = 10;
         assert_eq!(live.encoder_settings().fps, 10);
         assert_eq!(live.encoder_settings().bitrate_kbps, live.bitrate_kbps);
-    }
-
-    #[test]
-    fn the_repo_config_file_builds_the_sources_the_capture_tests_assume() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../config/screendock_cfg.toml");
-        let from_file = LiveSettings::try_from(&load_from_path(&path).unwrap()).unwrap();
-        assert_eq!(from_file, shipped());
     }
 }

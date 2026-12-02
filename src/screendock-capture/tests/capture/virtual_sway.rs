@@ -6,19 +6,19 @@
 //! pixel checks read the output back with `grim`.
 
 use crate::support::{require_sway, shipped_settings, SwayHeadless};
-use screendock_link::ports::frame_source::CaptureArea;
-use screendock_link::ports::frame_source::Rect;
-use screendockd::adapters::display::{SystemDisplayProvider, WlrootsHeadlessDisplay};
-use screendockd::app::monitor::MonitorManager;
-use screendockd::core::display_policy::{decide, DisplayDecision};
-use screendockd::core::reconfig::{
+use screendock_capture::adapters::display::{SystemDisplayProvider, WlrootsHeadlessDisplay};
+use screendock_capture::app::monitor::MonitorManager;
+use screendock_capture::core::display_policy::{decide, DisplayDecision};
+use screendock_capture::core::reconfig::{
     plan_change_with, LiveSettings, PlanOptions, ReconfigPlan, SettingsPatch,
 };
-use screendockd::ports::display::{
+use screendock_capture::ports::display::{
     DisplayProvider, DisplayServer, ExtendBackend, MonitorName, MonitorSpec, VirtualDisplay,
 };
-use screendockd::utils::config::VirtualDisplayConfig;
-use screendockd::utils::types::DisplayMode;
+use screendock_capture::utils::config::VirtualDisplayConfig;
+use screendock_capture::utils::types::DisplayMode;
+use screendock_link::ports::frame_source::CaptureArea;
+use screendock_link::ports::frame_source::Rect;
 
 fn spec(rect: Rect) -> MonitorSpec {
     MonitorSpec::new(MonitorName::new(""), rect)

@@ -1,3 +1,4 @@
+mod capture_command;
 mod control_socket;
 mod daemon_xvfb;
 mod dock_lock;

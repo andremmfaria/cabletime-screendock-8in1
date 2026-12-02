@@ -45,6 +45,7 @@ step() { # step <command...>
 if grep -qs '^\[workspace\]' Cargo.toml; then
     pkg=(-p screendockd)
     link=(-p screendock-link)
+    cap=(-p screendock-capture)
     kit=(-p screendock-testkit)
     ctl=(-p screendockctl)
     all=(--workspace)
@@ -52,6 +53,7 @@ if grep -qs '^\[workspace\]' Cargo.toml; then
 else
     pkg=()
     link=()
+    cap=()
     kit=()
     ctl=()
     all=()
@@ -61,6 +63,7 @@ fi
 step cargo fmt --all --check
 step cargo clippy "${all[@]}" --all-targets -- -D warnings
 step cargo clippy "${link[@]}" --all-targets --features encode-ffmpeg -- -D warnings
+step cargo clippy "${cap[@]}" --all-targets --features capture-wayland -- -D warnings
 step cargo clippy "${pkg[@]}" --all-targets --no-default-features -- -D warnings
 step cargo clippy "${pkg[@]}" --all-targets --features encode-ffmpeg -- -D warnings
 step cargo clippy "${pkg[@]}" --all-targets --features capture-wayland -- -D warnings
@@ -68,6 +71,7 @@ step cargo clippy "${pkg[@]}" --all-targets --features encode-ffmpeg,capture-way
 step cargo test "${all[@]}"
 step cargo test "${all[@]}" "${both[@]}"
 step cargo build "${link[@]}"
+step cargo build "${cap[@]}"
 step cargo build "${kit[@]}"
 step cargo build "${ctl[@]}"
 step cargo build "${pkg[@]}" --no-default-features

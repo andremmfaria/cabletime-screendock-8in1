@@ -58,74 +58,12 @@
 use std::env;
 use std::path::PathBuf;
 
-pub use super::types::{
-    CaptureBackendChoice, CaptureConfig, Config, ConfigError, DaemonConfig, DisplayMode,
-    FallbackPolicy, Placement, VirtualDisplayConfig, WaylandBackend,
-};
+pub use super::types::{Config, ConfigError, DaemonConfig};
 use super::types::{CONFIG_DIR_NAME, CONFIG_FILE_NAME, CONFIG_PATH_ENV_VAR, SYSTEM_CONFIG_PATH};
-
-// Virtual monitor settings: the impls of the types only the daemon reads.
-
-impl DisplayMode {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Mirror => "mirror",
-            Self::Extend => "extend",
-        }
-    }
-
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "mirror" => Some(Self::Mirror),
-            "extend" => Some(Self::Extend),
-            _ => None,
-        }
-    }
-}
-
-impl Placement {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::RightOf => "right-of",
-            Self::LeftOf => "left-of",
-            Self::Above => "above",
-            Self::Below => "below",
-            Self::At => "at",
-        }
-    }
-
-    pub fn from_name(name: &str) -> Option<Self> {
-        Some(match name {
-            "right-of" => Self::RightOf,
-            "left-of" => Self::LeftOf,
-            "above" => Self::Above,
-            "below" => Self::Below,
-            "at" => Self::At,
-            _ => return None,
-        })
-    }
-}
-
-impl WaylandBackend {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Auto => "auto",
-            Self::Mutter => "mutter",
-            Self::Portal => "portal",
-            Self::Wlroots => "wlroots",
-        }
-    }
-
-    pub fn from_name(name: &str) -> Option<Self> {
-        Some(match name {
-            "auto" => Self::Auto,
-            "mutter" => Self::Mutter,
-            "portal" => Self::Portal,
-            "wlroots" => Self::Wlroots,
-            _ => return None,
-        })
-    }
-}
+pub use screendock_capture::utils::config::{
+    CaptureBackendChoice, CaptureConfig, DisplayMode, FallbackPolicy, Placement,
+    VirtualDisplayConfig, WaylandBackend,
+};
 
 /// Resolves the config file path per the 4-step order documented at the top of this module,
 /// without reading or parsing it. Exposed separately from `load()` so callers/tests can inspect

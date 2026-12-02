@@ -9,10 +9,10 @@ use std::time::Duration;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
-use crate::ports::command::Command as ControlCommand;
 #[cfg(feature = "tools")]
 use crate::tools::validation::IsolateMode;
 use crate::utils::config::CaptureBackendChoice;
+use screendock_capture::ports::command::Command as ControlCommand;
 use screendock_link::adapters::control::ControlServer;
 
 /// Independent, unofficial Linux userspace driver for the CABLETIME ScreenDock (CB09W).

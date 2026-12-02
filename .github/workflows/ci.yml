@@ -33,7 +33,7 @@ jobs:
         with:
           workspaces: src
 
-      # Xvfb backs the X11 capture integration tests (tests/capture/). Xorg with the dummy driver
+      # Xvfb backs the X11 capture integration tests (screendock-capture/tests/capture/). Xorg with the dummy driver
       # and xrandr back the virtual monitor tests, which skip when the runner cannot start a
       # rootless Xorg. sway and grim back the headless sway tests, which skip when the runner
       # cannot start sway without a GPU.
@@ -57,7 +57,7 @@ jobs:
       - name: Build (cargo build)
         run: cargo build --workspace --verbose
 
-      # The core, ports, adapters and app layers must build without the tools feature.
+      # The daemon must build without the tools feature.
       - name: Lint without default features
         run: cargo clippy -p screendockd --all-targets --no-default-features -- -D warnings
 
@@ -95,6 +95,10 @@ jobs:
       - name: Build the control client alone
         run: cargo build -p screendockctl
 
+      # The capture crate builds without the daemon.
+      - name: Build the capture crate alone
+        run: cargo build -p screendock-capture
+
       # SCREENDOCK_REQUIRE_XVFB turns "Xvfb missing or unusable" from a skip into a failure, so
       # the X11 capture tests cannot silently stop running in CI.
       - name: Test (cargo test)
@@ -106,6 +110,9 @@ jobs:
       # compile check keeps the feature building even though no portal exists on the runner.
       - name: Install PipeWire development packages
         run: sudo apt-get install -y libpipewire-0.3-dev libspa-0.2-dev clang pkg-config
+
+      - name: Lint the capture crate with capture-wayland feature
+        run: cargo clippy -p screendock-capture --all-targets --features capture-wayland -- -D warnings
 
       - name: Lint with capture-wayland feature
         run: cargo clippy -p screendockd --all-targets --features capture-wayland -- -D warnings

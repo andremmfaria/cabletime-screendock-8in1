@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 pub use super::types::{BenchError, BenchReport, CpuTimes, SizeStats};
-use crate::ports::capture::CaptureBackend;
+use screendock_capture::ports::capture::CaptureBackend;
 use screendock_link::core::keyframe::KeyframeClock;
 use screendock_link::ports::encode::Encoder;
 
@@ -199,7 +199,7 @@ pub fn run_bench(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ports::capture::CaptureError;
+    use screendock_capture::ports::capture::CaptureError;
     use screendock_link::adapters::encode::prerecorded::PrerecordedEncoder;
     use screendock_link::ports::encode::EncoderSettings;
     use screendock_link::ports::frame_source::{Frame, PixelFormat};

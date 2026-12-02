@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 
-use crate::adapters::capture::create_backend;
 use crate::tools::bench::run_bench;
 use crate::utils::config::Config;
+use screendock_capture::adapters::capture::create_backend;
 use screendock_link::adapters::encode::create_encoder;
 use screendock_link::ports::encode::EncoderSettings;
 

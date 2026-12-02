@@ -1,6 +1,6 @@
 # Capture
 
-The capture layer turns the desktop into a stream of `Frame` values for the encoder. The `CaptureBackend` trait is declared in `src/screendockd/src/ports/types.rs` and re-exported from `src/screendockd/src/ports/capture.rs`; the `Frame` type and the `FrameSource` trait the video loop reads from are in `src/screendock-link/src/ports/frame_source.rs`, and `adapters/capture/source.rs` serves a backend as a frame source; backend selection and the implementations are in `src/screendockd/src/adapters/capture/`.
+The capture layer turns the desktop into a stream of `Frame` values for the encoder. The `CaptureBackend` trait is declared in `src/screendock-capture/src/ports/types.rs` and re-exported from `src/screendock-capture/src/ports/capture.rs`; the `Frame` type and the `FrameSource` trait the video loop reads from are in `src/screendock-link/src/ports/frame_source.rs`, and `adapters/capture/source.rs` serves a backend as a frame source; backend selection and the implementations are in `src/screendock-capture/src/adapters/capture/`.
 
 ## Types
 
