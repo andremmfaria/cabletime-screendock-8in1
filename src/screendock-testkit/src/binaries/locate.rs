@@ -5,13 +5,18 @@ use std::sync::Mutex;
 
 use super::types::BUILT;
 
-/// The profile directory the running test executable sits in, for example `target/debug`. Test
-/// executables live one level below it, in `deps`.
+/// The profile directory the running test executable sits in, for example `target/debug`. The
+/// executable lives below it, in `deps` or, with a separate build directory layout, in
+/// `build/<package>/<hash>`, so the nearest ancestor named after a profile is taken.
 fn profile_dir() -> PathBuf {
     let exe = std::env::current_exe().expect("path of the test executable");
-    exe.parent()
-        .and_then(Path::parent)
-        .expect("test executable inside target/<profile>/deps")
+    exe.ancestors()
+        .skip(1)
+        .find(|dir| {
+            dir.file_name()
+                .is_some_and(|name| name == "debug" || name == "release")
+        })
+        .expect("test executable inside target/<profile>")
         .to_path_buf()
 }
 
