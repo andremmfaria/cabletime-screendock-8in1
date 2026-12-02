@@ -13,7 +13,7 @@ pub mod x11_shm;
 
 pub use self::types::{BackendKind, SessionType};
 use crate::ports::capture::{CaptureArea, CaptureBackend, CaptureError};
-use crate::utils::config::{CaptureBackendChoice, Config};
+use crate::utils::config::{CaptureBackendChoice, CaptureConfig, DisplayConfig};
 
 /// Classifies the session from environment values read through `get`. `$XDG_SESSION_TYPE` wins
 /// when it names `x11` or `wayland`; otherwise `$WAYLAND_DISPLAY` is checked before `$DISPLAY`
@@ -59,17 +59,19 @@ pub fn select_backend(
 
 /// Selects and constructs the capture backend once at startup, pointed at the whole desktop.
 pub fn create_backend(
-    config: &Config,
+    capture: &CaptureConfig,
+    display: &DisplayConfig,
     choice: CaptureBackendChoice,
 ) -> Result<Box<dyn CaptureBackend>, CaptureError> {
-    create_backend_at(config, choice, CaptureArea::Whole)
+    create_backend_at(capture, display, choice, CaptureArea::Whole)
 }
 
 /// Like [`create_backend`], for a capture that starts on `area`. A Wayland capture that
 /// starts on a PipeWire node attaches to it directly and never opens a portal session; every
 /// other combination starts on the whole desktop and leaves the move to `retarget`.
 pub fn create_backend_at(
-    config: &Config,
+    capture: &CaptureConfig,
+    display: &DisplayConfig,
     choice: CaptureBackendChoice,
     area: CaptureArea,
 ) -> Result<Box<dyn CaptureBackend>, CaptureError> {
@@ -77,8 +79,8 @@ pub fn create_backend_at(
     tracing::info!(?kind, ?choice, "selected capture backend");
     match kind {
         BackendKind::X11Shm => Ok(Box::new(x11_shm::X11ShmCapture::connect(
-            config.capture.x11_display.as_deref(),
-            config.capture.fps,
+            capture.x11_display.as_deref(),
+            capture.fps,
         )?)),
         BackendKind::WaylandPortal => Ok(Box::new(match area {
             CaptureArea::Stream {
@@ -90,12 +92,12 @@ pub fn create_backend_at(
                 node,
                 width,
                 height,
-                config.capture.fps,
+                capture.fps,
             )?,
             _ => wayland_portal::WaylandPortalCapture::connect(
-                config.display.width,
-                config.display.height,
-                config.capture.fps,
+                display.width,
+                display.height,
+                capture.fps,
             )?,
         })),
     }

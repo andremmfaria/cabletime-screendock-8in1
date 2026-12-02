@@ -10,7 +10,7 @@
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
-use crate::support::{require_mutter, MutterHeadless};
+use crate::support::{require_mutter, shipped_settings, MutterHeadless};
 use screendockd::adapters::capture::wayland_portal::WaylandPortalCapture;
 use screendockd::adapters::display::{
     MutterVirtualDisplay, SystemDisplayProvider, ZbusMutterConnector,
@@ -21,7 +21,7 @@ use screendockd::core::reconfig::{plan_change_with, LiveSettings, PlanOptions, S
 use screendockd::ports::capture::{CaptureArea, CaptureBackend, CaptureTarget, Frame, PixelFormat};
 use screendockd::ports::display::{DisplayProvider, DisplayServer, ExtendBackend};
 use screendockd::ports::display::{MonitorName, MonitorSpec, Rect, VirtualDisplay};
-use screendockd::utils::config::{load_from_path, VirtualDisplayConfig};
+use screendockd::utils::config::VirtualDisplayConfig;
 use screendockd::utils::types::DisplayMode;
 
 const FRAME_WAIT: Duration = Duration::from_secs(60);
@@ -193,11 +193,7 @@ fn mutter_stream_node_is_removed_when_the_monitor_drops() {
 }
 
 fn shipped() -> LiveSettings {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../config/screendock_cfg.toml"
-    );
-    LiveSettings::try_from(&load_from_path(std::path::Path::new(path)).unwrap()).unwrap()
+    shipped_settings()
 }
 
 #[test]

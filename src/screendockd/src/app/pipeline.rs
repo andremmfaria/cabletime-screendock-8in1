@@ -537,7 +537,6 @@ mod tests {
     use super::*;
     use crate::core::reconfig::plan_change;
     use crate::core::reconfig::SettingsPatch;
-    use crate::utils::config::load_from_path;
 
     fn knobs() -> PipelineKnobs {
         PipelineKnobs::for_geometry(
@@ -547,9 +546,7 @@ mod tests {
     }
 
     fn shipped() -> LiveSettings {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../config/screendock_cfg.toml");
-        LiveSettings::try_from(&load_from_path(&path).unwrap()).unwrap()
+        crate::core::reconfig::fixtures::shipped_settings()
     }
 
     /// A stand-in video loop: applies every published change, failing when told to.

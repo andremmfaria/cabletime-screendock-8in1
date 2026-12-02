@@ -14,7 +14,8 @@ pub(super) fn run(args: CaptureArgs, config: &Config) -> Result<()> {
         .with_context(|| format!("failed to create {:?}", args.out_dir))?;
     let choice = args.backend.map_or(config.capture.backend, Into::into);
     println!("detected session: {:?}", detect_session());
-    let mut backend = create_backend(config, choice).context("failed to start capture")?;
+    let mut backend = create_backend(&config.capture, &config.display, choice)
+        .context("failed to start capture")?;
     println!(
         "backend: {} (panel target {}x{})",
         backend.name(),

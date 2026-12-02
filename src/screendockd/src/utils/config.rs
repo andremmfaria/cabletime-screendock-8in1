@@ -65,6 +65,8 @@ pub use super::types::{
 };
 use super::types::{CONFIG_DIR_NAME, CONFIG_FILE_NAME, CONFIG_PATH_ENV_VAR, SYSTEM_CONFIG_PATH};
 
+// Encoder settings: the impls of the types the encoder port uses.
+
 impl X264Preset {
     /// The name libx264 knows the preset by.
     pub fn as_str(self) -> &'static str {
@@ -93,6 +95,8 @@ impl X264Preset {
         })
     }
 }
+
+// Virtual monitor settings: the impls of the types only the daemon reads.
 
 impl DisplayMode {
     pub fn as_str(self) -> &'static str {

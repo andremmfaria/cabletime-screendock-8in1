@@ -2,5 +2,6 @@
 //! logic, and it imports no other module of the crate.
 
 pub mod config;
+pub mod host;
 pub mod logging;
 pub mod types;

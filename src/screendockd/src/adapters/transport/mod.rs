@@ -2,6 +2,8 @@
 //! discovery that finds the nodes.
 
 pub mod discovery;
+#[cfg(unix)]
 pub mod edid_cache;
+#[cfg(unix)]
 pub mod hidraw;
 pub mod types;

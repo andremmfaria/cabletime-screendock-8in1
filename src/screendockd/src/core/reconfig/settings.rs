@@ -1,8 +1,8 @@
 //! Building [`LiveSettings`] from the config and applying a [`SettingsPatch`] to them.
 
 use super::types::{
-    LiveSettings, SettingsError, SettingsPatch, MAX_BITRATE_KBPS, MAX_COORDINATE, MAX_FPS,
-    MAX_KEYFRAME_INTERVAL, MAX_NAME_LEN, MAX_VBV_BUFFER_MS,
+    LiveSettings, LiveSources, SettingsError, SettingsPatch, MAX_BITRATE_KBPS, MAX_COORDINATE,
+    MAX_FPS, MAX_KEYFRAME_INTERVAL, MAX_NAME_LEN, MAX_VBV_BUFFER_MS,
 };
 use crate::ports::encode::{EncoderSettings, DEFAULT_FPS};
 use crate::protocol::display::{DisplayGeometry, Orientation};
@@ -12,28 +12,43 @@ impl TryFrom<&Config> for LiveSettings {
     type Error = SettingsError;
 
     fn try_from(config: &Config) -> Result<Self, Self::Error> {
-        let virtual_display = &config.virtual_display;
-        Ok(Self {
-            geometry: DisplayGeometry::from_config(&config.display)?,
-            fps: config.capture.fps,
-            preset: config.encode.preset,
-            tune_zerolatency: config.encode.tune_zerolatency,
-            bitrate_kbps: config.encode.bitrate_kbps.max(1),
-            vbv_buffer_ms: config.encode.vbv_buffer_ms,
-            keyframe_interval: config.encode.keyframe_interval.max(1),
-            mode: virtual_display.mode,
-            placement: virtual_display.placement,
-            anchor: virtual_display.anchor.clone(),
-            x: virtual_display.x,
-            y: virtual_display.y,
-            name: virtual_display.name.clone(),
-            wayland_backend: virtual_display.wayland_backend,
-            follow_system_changes: virtual_display.follow_system_changes,
+        Self::from_sources(LiveSources {
+            display: config.display.clone(),
+            capture: config.capture.clone(),
+            encode: config.encode.clone(),
+            virtual_display: config.virtual_display.clone(),
         })
     }
 }
 
 impl LiveSettings {
+    /// Builds the settings from the config sections, validating the picture size.
+    pub fn from_sources(sources: LiveSources) -> Result<Self, SettingsError> {
+        let LiveSources {
+            display,
+            capture,
+            encode,
+            virtual_display,
+        } = sources;
+        Ok(Self {
+            geometry: DisplayGeometry::from_config(&display)?,
+            fps: capture.fps,
+            preset: encode.preset,
+            tune_zerolatency: encode.tune_zerolatency,
+            bitrate_kbps: encode.bitrate_kbps.max(1),
+            vbv_buffer_ms: encode.vbv_buffer_ms,
+            keyframe_interval: encode.keyframe_interval.max(1),
+            mode: virtual_display.mode,
+            placement: virtual_display.placement,
+            anchor: virtual_display.anchor,
+            x: virtual_display.x,
+            y: virtual_display.y,
+            name: virtual_display.name,
+            wayland_backend: virtual_display.wayland_backend,
+            follow_system_changes: virtual_display.follow_system_changes,
+        })
+    }
+
     /// The encoder settings these live settings describe.
     pub fn encoder_settings(&self) -> EncoderSettings {
         EncoderSettings {
@@ -209,9 +224,7 @@ mod tests {
     use crate::utils::types::{DisplayMode, PictureSize, X264Preset};
 
     fn shipped() -> LiveSettings {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../config/screendock_cfg.toml");
-        LiveSettings::try_from(&load_from_path(&path).unwrap()).unwrap()
+        crate::core::reconfig::fixtures::shipped_settings()
     }
 
     #[test]
@@ -410,5 +423,13 @@ mod tests {
         live.fps = 10;
         assert_eq!(live.encoder_settings().fps, 10);
         assert_eq!(live.encoder_settings().bitrate_kbps, live.bitrate_kbps);
+    }
+
+    #[test]
+    fn the_repo_config_file_builds_the_sources_the_capture_tests_assume() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../config/screendock_cfg.toml");
+        let from_file = LiveSettings::try_from(&load_from_path(&path).unwrap()).unwrap();
+        assert_eq!(from_file, shipped());
     }
 }

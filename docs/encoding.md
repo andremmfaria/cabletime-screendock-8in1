@@ -23,7 +23,7 @@ A message is written to MI_01 through `protocol::framing::MessageBuilder::video`
 | `supports_live_rate()` | True when `set_rate` takes effect on the running encoder. The default is false |
 | `request_keyframe()` | Makes the next output a keyframe bundle. The daemon calls it after a failed write so the panel can resynchronize |
 
-`EncoderSettings` carries the validated `DisplayGeometry`, the frame rate, the keyframe interval and the target bit rate. `EncoderSettings::from_config` fills them from the config; a `capture.fps` of 0 encodes at 25 fps. `create_encoder` builds a boxed encoder from an `EncoderKind`.
+`EncoderSettings` carries the validated `DisplayGeometry`, the frame rate, the keyframe interval and the target bit rate. `EncoderSettings::from_parts` fills them from the encode section, the frame rate and the geometry; a frame rate of 0 (`capture.fps = 0`) encodes at 25 fps. `create_encoder` builds a boxed encoder from an `EncoderKind`.
 
 Errors are the typed `EncodeError` enum: unavailable encoder, setup failure, backend failure, invalid input frame, invalid Annex-B output, missing leading keyframe in a prerecorded stream, and file I/O failure.
 

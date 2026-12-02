@@ -343,14 +343,11 @@ impl Supervisor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::utils::config::load_from_path;
     use std::sync::mpsc;
     use std::sync::{Arc, Mutex};
 
     fn shipped() -> LiveSettings {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../config/screendock_cfg.toml");
-        LiveSettings::try_from(&load_from_path(&path).unwrap()).unwrap()
+        crate::core::reconfig::fixtures::shipped_settings()
     }
 
     /// A pipeline that supports a fixed set of steps and records what it was asked to do.

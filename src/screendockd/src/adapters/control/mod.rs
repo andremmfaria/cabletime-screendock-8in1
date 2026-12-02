@@ -7,7 +7,9 @@
 //! client data: a line is capped, parsed as JSON only, and nothing in it is used as a path or
 //! a format string.
 
+#[cfg(unix)]
 mod client;
+#[cfg(unix)]
 mod server;
 pub mod types;
 

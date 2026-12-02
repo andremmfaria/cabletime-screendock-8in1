@@ -5,7 +5,7 @@
 //! Skips when sway cannot run headless (`SCREENDOCK_REQUIRE_SWAY=1` makes that a failure). The
 //! pixel checks read the output back with `grim`.
 
-use crate::support::{require_sway, SwayHeadless};
+use crate::support::{require_sway, shipped_settings, SwayHeadless};
 use screendockd::adapters::display::{SystemDisplayProvider, WlrootsHeadlessDisplay};
 use screendockd::app::monitor::MonitorManager;
 use screendockd::core::display_policy::{decide, DisplayDecision};
@@ -16,7 +16,7 @@ use screendockd::ports::capture::CaptureArea;
 use screendockd::ports::display::{
     DisplayProvider, DisplayServer, ExtendBackend, MonitorName, MonitorSpec, Rect, VirtualDisplay,
 };
-use screendockd::utils::config::{load_from_path, VirtualDisplayConfig};
+use screendockd::utils::config::VirtualDisplayConfig;
 use screendockd::utils::types::DisplayMode;
 
 fn spec(rect: Rect) -> MonitorSpec {
@@ -160,11 +160,7 @@ fn provider_reads_the_sway_outputs_and_extend_chooses_the_wlroots_display() {
 }
 
 fn shipped() -> LiveSettings {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../config/screendock_cfg.toml"
-    );
-    LiveSettings::try_from(&load_from_path(std::path::Path::new(path)).unwrap()).unwrap()
+    shipped_settings()
 }
 
 fn switch(old: &LiveSettings, mode: DisplayMode) -> (LiveSettings, ReconfigPlan) {

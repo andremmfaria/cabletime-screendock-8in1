@@ -1,6 +1,6 @@
 # Capture
 
-The capture layer turns the desktop into a stream of `Frame` values for the encoder. The `CaptureBackend` trait and the `Frame` type are declared in `src/screendockd/src/ports/types.rs` and re-exported from `src/screendockd/src/ports/capture.rs`; backend selection and the implementations are in `src/screendockd/src/adapters/capture/`.
+The capture layer turns the desktop into a stream of `Frame` values for the encoder. The `CaptureBackend` trait is declared in `src/screendockd/src/ports/types.rs` and re-exported from `src/screendockd/src/ports/capture.rs`; the `Frame` type and the `FrameSource` trait the video loop reads from are in `src/screendockd/src/ports/frame_source.rs`, and `adapters/capture/source.rs` serves a backend as a frame source; backend selection and the implementations are in `src/screendockd/src/adapters/capture/`.
 
 ## Types
 
@@ -14,7 +14,7 @@ The capture layer turns the desktop into a stream of `Frame` values for the enco
 
 ## Backend selection
 
-The backend is chosen once at startup by `create_backend(&config, choice)`, which returns `Box<dyn CaptureBackend>`. `create_backend_at(&config, choice, area)` does the same for a capture that starts on an area: a Wayland capture that starts on a `Stream` area attaches to the node and opens no portal session. The daemon creates its virtual monitor first and then the capture, so a capture that starts on a monitor's stream opens no portal session.
+The backend is chosen once at startup by `create_backend(&config.capture, &config.display, choice)`, which returns `Box<dyn CaptureBackend>`. `create_backend_at(&config.capture, &config.display, choice, area)` does the same for a capture that starts on an area: a Wayland capture that starts on a `Stream` area attaches to the node and opens no portal session. The daemon creates its virtual monitor first and then the capture, so a capture that starts on a monitor's stream opens no portal session.
 
 1. The choice comes from `capture.backend` in the config (`auto`, `x11` or `wayland`), or from `--backend` on the `capture` subcommand, which overrides the config.
 2. `x11` and `wayland` select that backend regardless of the session.

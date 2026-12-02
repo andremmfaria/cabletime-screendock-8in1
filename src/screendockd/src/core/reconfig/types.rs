@@ -5,7 +5,10 @@ use std::marker::PhantomData;
 use thiserror::Error;
 
 use crate::protocol::display::{DisplayError, DisplayGeometry, Orientation};
-use crate::utils::types::{DisplayMode, Placement, WaylandBackend, X264Preset};
+use crate::utils::types::{
+    CaptureConfig, DisplayConfig, DisplayMode, EncodeConfig, Placement, VirtualDisplayConfig,
+    WaylandBackend, X264Preset,
+};
 
 /// Highest accepted capture frame rate.
 pub const MAX_FPS: u32 = 240;
@@ -24,6 +27,15 @@ pub const MAX_NAME_LEN: usize = 64;
 
 /// Largest absolute monitor coordinate (the X11 protocol limit for a signed 16 bit position).
 pub const MAX_COORDINATE: i32 = 32_767;
+
+/// The config sections the live settings are built from.
+#[derive(Debug, Clone)]
+pub struct LiveSources {
+    pub display: DisplayConfig,
+    pub capture: CaptureConfig,
+    pub encode: EncodeConfig,
+    pub virtual_display: VirtualDisplayConfig,
+}
 
 /// Every setting that can change while the daemon runs. Built only from validated values, so
 /// holding one means the picture size, rates and monitor placement are in range.

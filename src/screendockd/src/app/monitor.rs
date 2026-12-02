@@ -265,7 +265,6 @@ mod tests {
         DisplayFacts, DisplayServer, ExtendBackend, OutputFacts, OutputId, Rect, VdisplayError,
         VirtualDisplay, VirtualMonitor, X11Tier,
     };
-    use crate::utils::config::load_from_path;
     use std::sync::{Arc, Mutex};
 
     type Log = Arc<Mutex<Vec<String>>>;
@@ -354,11 +353,7 @@ mod tests {
     }
 
     fn shipped() -> LiveSettings {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../config/screendock_cfg.toml"
-        );
-        LiveSettings::try_from(&load_from_path(std::path::Path::new(path)).unwrap()).unwrap()
+        crate::core::reconfig::fixtures::shipped_settings()
     }
 
     fn switch(old: &LiveSettings, mode: DisplayMode) -> (LiveSettings, ReconfigPlan) {

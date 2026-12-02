@@ -8,19 +8,7 @@ use crate::core::policy::{
 use crate::protocol::framing::PictureSize;
 use crate::protocol::heartbeat::SessionId;
 use crate::protocol::messages;
-
-/// The host's hostname, or an empty string when it can't be read.
-pub fn hostname() -> String {
-    let mut buf = [0u8; 256];
-    // SAFETY: `buf` is valid for `buf.len()` bytes; the final byte is never written by a
-    // successful call longer than the buffer, so the contents stay NUL terminated below.
-    let rc = unsafe { libc::gethostname(buf.as_mut_ptr().cast(), buf.len() - 1) };
-    if rc != 0 {
-        return String::new();
-    }
-    let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
-    String::from_utf8_lossy(&buf[..end]).into_owned()
-}
+use crate::utils::host::host_name;
 
 impl SessionSettings {
     /// Defaults for a picture size: fresh session id, hostname-derived machine name, the full
@@ -28,7 +16,7 @@ impl SessionSettings {
     pub fn new(size: PictureSize, heartbeat_interval: Duration) -> Self {
         Self {
             session_id: SessionId::generate(),
-            machine_name: messages::machine_name_from_hostname(&hostname()),
+            machine_name: messages::machine_name_from_hostname(&host_name()),
             size,
             heartbeat_interval,
             handshake: true,

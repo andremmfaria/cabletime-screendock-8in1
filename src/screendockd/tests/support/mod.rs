@@ -21,6 +21,14 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 
+use screendockd::core::reconfig::{LiveSettings, LiveSources};
+use screendockd::utils::config::DisplayConfig;
+
+/// The live settings of the shipped config file, built from the sources it states.
+pub fn shipped_settings() -> LiveSettings {
+    LiveSettings::from_sources(include!("../fixtures/shipped_sources.expr")).unwrap()
+}
+
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{ConnectionExt, CreateGCAux, Gcontext, Rectangle, Screen, Window};
 use x11rb::rust_connection::RustConnection;

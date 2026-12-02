@@ -46,7 +46,7 @@ pub fn run() -> Result<ExitCode> {
     let cli = Cli::parse();
     let config = support::load_config(cli.config.as_ref())?;
     // A second init in the same process is a caller bug but not fatal for a CLI.
-    let _ = init_logging(&config);
+    let _ = init_logging(&config.daemon.log_level);
 
     let done = |result: Result<()>| result.map(|()| ExitCode::SUCCESS);
     match cli.command {

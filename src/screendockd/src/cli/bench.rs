@@ -21,8 +21,9 @@ pub(super) fn run(args: BenchArgs, config: &Config) -> Result<()> {
     }
     let geometry = geometry(config)?;
     let choice = args.backend.map_or(config.capture.backend, Into::into);
-    let mut capture = create_backend(config, choice).context("failed to start capture")?;
-    let settings = EncoderSettings::from_config(config, geometry);
+    let mut capture = create_backend(&config.capture, &config.display, choice)
+        .context("failed to start capture")?;
+    let settings = EncoderSettings::from_parts(&config.encode, config.capture.fps, geometry);
     let mut encoder =
         create_encoder(&args.encoder.kind(), settings).context("failed to start encoder")?;
     let stop = shutdown_flag()?;

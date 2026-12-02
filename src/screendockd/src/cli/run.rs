@@ -55,7 +55,7 @@ pub(super) fn run(args: RunArgs, config: &Config, config_path: Option<&PathBuf>)
     let mut area = monitors.start(&live).map_err(|e| anyhow::anyhow!(e))?;
     // The monitor comes first: a Wayland capture of a monitor's stream attaches to the node
     // and never opens a portal session.
-    let mut capture = match create_backend_at(config, choice, area) {
+    let mut capture = match create_backend_at(&config.capture, &config.display, choice, area) {
         Ok(capture) => capture,
         Err(e)
             if matches!(area, CaptureArea::Stream { .. })
@@ -64,7 +64,8 @@ pub(super) fn run(args: RunArgs, config: &Config, config_path: Option<&PathBuf>)
             tracing::warn!(error = %e, "cannot attach to the monitor's stream; mirroring the desktop instead");
             monitors.release();
             area = CaptureArea::Whole;
-            create_backend(config, choice).context("failed to start capture")?
+            create_backend(&config.capture, &config.display, choice)
+                .context("failed to start capture")?
         }
         Err(e) => return Err(e).context("failed to start capture"),
     };
@@ -89,7 +90,7 @@ pub(super) fn run(args: RunArgs, config: &Config, config_path: Option<&PathBuf>)
             Err(e) => return Err(e).context("failed to point capture at the monitor"),
         }
     }
-    let settings = EncoderSettings::from_config(config, geometry);
+    let settings = EncoderSettings::from_parts(&config.encode, config.capture.fps, geometry);
     let mut encoder =
         create_encoder(&args.encoder.kind(), settings).context("failed to start encoder")?;
     let stop = shutdown_flag()?;

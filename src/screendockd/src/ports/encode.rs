@@ -8,7 +8,7 @@ pub use super::types::{
 };
 use crate::protocol::annexb::contains_idr;
 use crate::protocol::display::DisplayGeometry;
-use crate::utils::config::Config;
+use crate::utils::config::EncodeConfig;
 
 impl VideoMessage {
     /// Wraps message bytes, detecting whether they hold an IDR slice.
@@ -28,20 +28,34 @@ impl VideoMessage {
 }
 
 impl EncoderSettings {
-    /// Builds settings from the validated geometry and the config sections.
-    pub fn from_config(config: &Config, geometry: DisplayGeometry) -> Self {
+    /// Builds settings from the validated geometry, the encode section and the frame rate. A
+    /// rate of zero (pacing disabled) becomes [`DEFAULT_FPS`].
+    pub fn from_parts(encode: &EncodeConfig, fps: u32, geometry: DisplayGeometry) -> Self {
         Self {
             geometry,
-            fps: if config.capture.fps == 0 {
-                DEFAULT_FPS
-            } else {
-                config.capture.fps
-            },
-            keyframe_interval: config.encode.keyframe_interval.max(1),
-            bitrate_kbps: config.encode.bitrate_kbps.max(1),
-            preset: config.encode.preset,
-            zerolatency: config.encode.tune_zerolatency,
-            vbv_buffer_ms: config.encode.vbv_buffer_ms,
+            fps: if fps == 0 { DEFAULT_FPS } else { fps },
+            keyframe_interval: encode.keyframe_interval.max(1),
+            bitrate_kbps: encode.bitrate_kbps.max(1),
+            preset: encode.preset,
+            zerolatency: encode.tune_zerolatency,
+            vbv_buffer_ms: encode.vbv_buffer_ms,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::display::Orientation;
+
+    #[test]
+    fn encoder_settings_take_the_frame_rate_from_the_argument_not_the_config() {
+        let geometry = DisplayGeometry::new(1280, 720, Orientation::Landscape).unwrap();
+        let encode = EncodeConfig::default();
+        assert_eq!(EncoderSettings::from_parts(&encode, 40, geometry).fps, 40);
+        assert_eq!(
+            EncoderSettings::from_parts(&encode, 0, geometry).fps,
+            DEFAULT_FPS
+        );
     }
 }

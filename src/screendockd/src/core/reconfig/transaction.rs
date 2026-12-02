@@ -145,12 +145,9 @@ mod tests {
     use super::*;
     use crate::core::reconfig::{plan_change, SettingsPatch};
     use crate::protocol::display::{DisplayGeometry, Orientation};
-    use crate::utils::config::load_from_path;
 
     fn shipped() -> LiveSettings {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../config/screendock_cfg.toml");
-        LiveSettings::try_from(&load_from_path(&path).unwrap()).unwrap()
+        crate::core::reconfig::fixtures::shipped_settings()
     }
 
     /// Records the stages and fails the ones it is told to.
