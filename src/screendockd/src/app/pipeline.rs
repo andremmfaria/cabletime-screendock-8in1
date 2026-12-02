@@ -15,7 +15,7 @@ use crate::core::display_info::DisplayInfo;
 use crate::core::reconfig::{ChangeClass, LiveSettings, PlanOptions, ReconfigAction, ReconfigPlan};
 use crate::core::session::SessionHandle;
 use crate::ports::capture::{CaptureArea, CaptureTarget, Frame, PixelFormat};
-use crate::ports::control::Command;
+use crate::ports::command::Command;
 use crate::ports::display::{DisplayEvent, Rect};
 use crate::ports::encode::{EncodeError, Encoder, EncoderSettings, DEFAULT_FPS};
 use crate::ports::transport::EdidStore;

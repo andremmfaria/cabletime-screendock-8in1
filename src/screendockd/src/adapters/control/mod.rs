@@ -1,8 +1,8 @@
 //! Control socket: a Unix stream socket that carries one newline delimited JSON request and one
 //! response per connection.
 //!
-//! The server turns each request into a [`Command`](crate::ports::control::Command) for the
-//! daemon's supervisor and writes back the answer. It never interprets a request beyond
+//! The server hands each request to a sink as a [`ControlCall`](crate::ports::control::ControlCall)
+//! and writes back the answer. It never interprets a request beyond
 //! parsing the wire format, so every policy decision stays with the supervisor. Requests are
 //! client data: a line is capped, parsed as JSON only, and nothing in it is used as a path or
 //! a format string.

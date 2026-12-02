@@ -1,7 +1,7 @@
 //! The supervisor: the one owner of the daemon's live settings.
 //!
 //! Every front end (the control socket, a config reload, SIGHUP) sends a
-//! [`Command`](crate::ports::control::Command) to the supervisor. It validates the change,
+//! [`Command`](crate::ports::command::Command) to the supervisor. It validates the change,
 //! classifies it with [`plan_change_with`] and either hands it to the pipeline or rejects it,
 //! so no other thread mutates settings and every route shares one path. Policy lives here;
 //! the pipeline handle only executes steps.
@@ -23,7 +23,7 @@ use crate::core::reconfig::{
     plan_change_with, ChangeClass, LiveSettings, PlanOptions, Reconfig, ReconfigAction,
     ReconfigError, ReconfigPlan, ReconfigTarget, SettingKey, SettingsPatch,
 };
-use crate::ports::control::Command;
+use crate::ports::command::Command;
 use crate::ports::display::DisplayEvent;
 use crate::protocol::control::{ControlRequest, ControlResponse};
 use crate::protocol::display::Orientation;

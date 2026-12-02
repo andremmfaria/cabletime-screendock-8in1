@@ -19,7 +19,7 @@ use screendockd::core::session::SessionSettings;
 use screendockd::ports::capture::{
     CaptureArea, CaptureBackend, CaptureError, CaptureTarget, Frame, PixelFormat,
 };
-use screendockd::ports::control::Command;
+use screendockd::ports::command::Command;
 use screendockd::ports::encode::{
     EncodeError, Encoder, EncoderSettings, RateSettings, VideoMessage,
 };

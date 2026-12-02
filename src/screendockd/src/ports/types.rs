@@ -377,6 +377,20 @@ pub struct DisplayFacts {
     pub sway_socket: bool,
 }
 
+/// One request read from the control socket, with the channel its answer goes back through.
+#[derive(Debug)]
+pub struct ControlCall {
+    pub request: ControlRequest,
+    pub reply: Sender<ControlResponse>,
+}
+
+/// Where a control server hands each valid request. A sink that cannot take the call returns it,
+/// and the server then answers the client that the daemon is shutting down.
+pub trait ControlSink: Fn(ControlCall) -> Result<(), ControlCall> + Send + Sync + 'static {}
+
+impl<F> ControlSink for F where F: Fn(ControlCall) -> Result<(), ControlCall> + Send + Sync + 'static
+{}
+
 /// Work for the daemon's supervisor, from the control server or a signal handler.
 #[derive(Debug)]
 pub enum Command {

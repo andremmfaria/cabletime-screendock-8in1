@@ -6,7 +6,7 @@ use std::os::unix::fs::{DirBuilderExt, FileTypeExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc;
 use std::sync::Arc;
 
 use tracing::{debug, info, warn};
@@ -15,16 +15,16 @@ use super::types::{
     ControlServer, ACCEPT_POLL, CLIENT_IO_TIMEOUT, DRAIN_LIMIT, DRAIN_TIMEOUT, MAX_SOCKET_PATH,
     REPLY_TIMEOUT,
 };
-use crate::ports::control::{Command, ControlError};
+use crate::ports::control::{ControlCall, ControlError, ControlSink};
 use crate::protocol::control::{ControlRequest, ControlResponse, MAX_REQUEST_LINE};
 
 impl ControlServer {
     /// Binds the socket at `path` and serves it on a background thread. Every valid request
-    /// becomes a [`Command::Request`] on `commands`.
+    /// goes to `sink` as a [`ControlCall`].
     ///
     /// A missing parent directory is created with mode 0700. A socket file left by a dead
     /// daemon is replaced; one that still answers is an error. The socket file gets mode 0600.
-    pub fn start(path: &Path, commands: Sender<Command>) -> Result<Self, ControlError> {
+    pub fn start(path: &Path, sink: impl ControlSink) -> Result<Self, ControlError> {
         if path.as_os_str().len() > MAX_SOCKET_PATH {
             return Err(ControlError::PathTooLong(path.to_path_buf()));
         }
@@ -41,11 +41,12 @@ impl ControlServer {
         info!(path = %path.display(), "control socket listening");
 
         let stop = Arc::new(AtomicBool::new(false));
+        let sink: Arc<dyn ControlSink> = Arc::new(sink);
         let thread = {
             let stop = Arc::clone(&stop);
             std::thread::Builder::new()
                 .name("control-accept".into())
-                .spawn(move || accept_loop(&listener, &commands, &stop))?
+                .spawn(move || accept_loop(&listener, &sink, &stop))?
         };
         Ok(Self {
             path: path.to_path_buf(),
@@ -86,14 +87,14 @@ fn remove_stale_socket(path: &Path) -> Result<(), ControlError> {
     Ok(())
 }
 
-fn accept_loop(listener: &UnixListener, commands: &Sender<Command>, stop: &AtomicBool) {
+fn accept_loop(listener: &UnixListener, sink: &Arc<dyn ControlSink>, stop: &AtomicBool) {
     while !stop.load(Ordering::Relaxed) {
         match listener.accept() {
             Ok((stream, _)) => {
-                let commands = commands.clone();
+                let sink = Arc::clone(sink);
                 let spawned = std::thread::Builder::new()
                     .name("control-client".into())
-                    .spawn(move || serve_client(stream, &commands));
+                    .spawn(move || serve_client(stream, sink.as_ref()));
                 if let Err(e) = spawned {
                     warn!(error = %e, "could not start a control client thread");
                 }
@@ -119,7 +120,7 @@ fn read_request_line(stream: &UnixStream) -> std::io::Result<Option<Vec<u8>>> {
     Ok((!line.is_empty()).then_some(line))
 }
 
-fn serve_client(mut stream: UnixStream, commands: &Sender<Command>) {
+fn serve_client(mut stream: UnixStream, sink: &dyn ControlSink) {
     let configured = stream.set_nonblocking(false).is_ok()
         && stream.set_read_timeout(Some(CLIENT_IO_TIMEOUT)).is_ok()
         && stream.set_write_timeout(Some(CLIENT_IO_TIMEOUT)).is_ok();
@@ -135,7 +136,7 @@ fn serve_client(mut stream: UnixStream, commands: &Sender<Command>) {
         }
     };
     let response = match ControlRequest::from_line(&line) {
-        Ok(request) => ask_daemon(commands, request),
+        Ok(request) => ask_daemon(sink, request),
         Err(e) => ControlResponse::invalid(e.to_string()),
     };
     if let Err(e) = stream.write_all(&response.to_line()) {
@@ -149,9 +150,9 @@ fn serve_client(mut stream: UnixStream, commands: &Sender<Command>) {
     let _ = std::io::copy(&mut (&stream).take(DRAIN_LIMIT), &mut std::io::sink());
 }
 
-fn ask_daemon(commands: &Sender<Command>, request: ControlRequest) -> ControlResponse {
+fn ask_daemon(sink: &dyn ControlSink, request: ControlRequest) -> ControlResponse {
     let (reply, answer) = mpsc::channel();
-    if commands.send(Command::Request { request, reply }).is_err() {
+    if sink(ControlCall { request, reply }).is_err() {
         return ControlResponse::rejected("the daemon is shutting down");
     }
     answer
@@ -174,21 +175,24 @@ mod tests {
 
     /// Answers every request with a status carrying the request's debug text, until the
     /// channel closes.
-    fn answering_daemon() -> (Sender<Command>, std::thread::JoinHandle<usize>) {
-        let (tx, rx) = mpsc::channel::<Command>();
+    fn answering_daemon() -> (mpsc::Sender<ControlCall>, std::thread::JoinHandle<usize>) {
+        let (tx, rx) = mpsc::channel::<ControlCall>();
         let handle = std::thread::spawn(move || {
             let mut served = 0;
-            while let Ok(command) = rx.recv_timeout(TEST_WAIT) {
-                if let Command::Request { request, reply } = command {
-                    served += 1;
-                    let mut fields = BTreeMap::new();
-                    fields.insert("request".to_string(), format!("{request:?}"));
-                    let _ = reply.send(ControlResponse::Status { fields });
-                }
+            while let Ok(call) = rx.recv_timeout(TEST_WAIT) {
+                served += 1;
+                let mut fields = BTreeMap::new();
+                fields.insert("request".to_string(), format!("{:?}", call.request));
+                let _ = call.reply.send(ControlResponse::Status { fields });
             }
             served
         });
         (tx, handle)
+    }
+
+    /// A sink that forwards every call to `tx` and refuses it once the receiver is gone.
+    fn forwarding(tx: mpsc::Sender<ControlCall>) -> impl ControlSink {
+        move |call| tx.send(call).map_err(|e| e.0)
     }
 
     fn socket_in(dir: &tempfile::TempDir) -> std::path::PathBuf {
@@ -200,7 +204,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = socket_in(&dir);
         let (tx, daemon) = answering_daemon();
-        let server = ControlServer::start(&path, tx).unwrap();
+        let server = ControlServer::start(&path, forwarding(tx)).unwrap();
         let mode = std::fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
         let parent_mode = std::fs::metadata(path.parent().unwrap())
@@ -218,7 +222,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = socket_in(&dir);
         let (tx, daemon) = answering_daemon();
-        let server = ControlServer::start(&path, tx).unwrap();
+        let server = ControlServer::start(&path, forwarding(tx)).unwrap();
         let client = UnixControlClient::new(&path);
         match client.send(&ControlRequest::Status {}).unwrap() {
             ControlResponse::Status { fields } => assert_eq!(fields["request"], "Status"),
@@ -237,7 +241,7 @@ mod tests {
         drop(StdListener::bind(&path).unwrap());
         assert!(path.exists());
         let (tx, _daemon) = answering_daemon();
-        let server = ControlServer::start(&path, tx).unwrap();
+        let server = ControlServer::start(&path, forwarding(tx)).unwrap();
         assert!(UnixControlClient::new(&path)
             .send(&ControlRequest::Status {})
             .is_ok());
@@ -249,9 +253,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = socket_in(&dir);
         let (tx, _daemon) = answering_daemon();
-        let _first = ControlServer::start(&path, tx.clone()).unwrap();
+        let _first = ControlServer::start(&path, forwarding(tx.clone())).unwrap();
         assert!(matches!(
-            ControlServer::start(&path, tx),
+            ControlServer::start(&path, forwarding(tx)),
             Err(ControlError::AlreadyRunning(_))
         ));
     }
@@ -263,7 +267,7 @@ mod tests {
         std::fs::write(&path, b"keep").unwrap();
         let (tx, _daemon) = answering_daemon();
         assert!(matches!(
-            ControlServer::start(&path, tx),
+            ControlServer::start(&path, forwarding(tx)),
             Err(ControlError::NotASocket(_))
         ));
         assert_eq!(std::fs::read(&path).unwrap(), b"keep");
@@ -275,7 +279,7 @@ mod tests {
         let path = dir.path().join("x".repeat(120));
         let (tx, _daemon) = answering_daemon();
         assert!(matches!(
-            ControlServer::start(&path, tx),
+            ControlServer::start(&path, forwarding(tx)),
             Err(ControlError::PathTooLong(_))
         ));
     }
@@ -285,7 +289,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = socket_in(&dir);
         let (tx, daemon) = answering_daemon();
-        let server = ControlServer::start(&path, tx).unwrap();
+        let server = ControlServer::start(&path, forwarding(tx)).unwrap();
         let mut stream = UnixStream::connect(&path).unwrap();
         let mut big = br#"{"cmd":"get","key":""#.to_vec();
         big.resize(MAX_REQUEST_LINE * 4, b'a');
@@ -307,7 +311,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = socket_in(&dir);
         let (tx, _daemon) = answering_daemon();
-        let _server = ControlServer::start(&path, tx).unwrap();
+        let _server = ControlServer::start(&path, forwarding(tx)).unwrap();
         for bad in [&b"garbage\n"[..], b"{\"cmd\":\"explode\"}\n"] {
             let mut stream = UnixStream::connect(&path).unwrap();
             stream.write_all(bad).unwrap();
@@ -327,7 +331,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = socket_in(&dir);
         let (tx, daemon) = answering_daemon();
-        let server = ControlServer::start(&path, tx).unwrap();
+        let server = ControlServer::start(&path, forwarding(tx)).unwrap();
         let threads: Vec<_> = (0..8)
             .map(|n| {
                 let path = path.clone();
@@ -357,7 +361,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = socket_in(&dir);
         let (tx, _daemon) = answering_daemon();
-        let _server = ControlServer::start(&path, tx).unwrap();
+        let _server = ControlServer::start(&path, forwarding(tx)).unwrap();
         let _silent = UnixStream::connect(&path).unwrap();
         assert!(UnixControlClient::new(&path)
             .send(&ControlRequest::Status {})
@@ -368,14 +372,28 @@ mod tests {
     fn requests_are_rejected_when_the_daemon_is_gone() {
         let dir = tempfile::tempdir().unwrap();
         let path = socket_in(&dir);
-        let (tx, rx) = mpsc::channel::<Command>();
+        let (tx, rx) = mpsc::channel::<ControlCall>();
         drop(rx);
-        let _server = ControlServer::start(&path, tx).unwrap();
+        let _server = ControlServer::start(&path, forwarding(tx)).unwrap();
         assert!(matches!(
             UnixControlClient::new(&path)
                 .send(&ControlRequest::Status {})
                 .unwrap(),
             ControlResponse::Rejected { .. }
         ));
+    }
+
+    #[test]
+    fn a_sink_that_refuses_the_call_makes_the_server_answer_with_an_error_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = socket_in(&dir);
+        let _server = ControlServer::start(&path, Err).unwrap();
+        match UnixControlClient::new(&path)
+            .send(&ControlRequest::Status {})
+            .unwrap()
+        {
+            ControlResponse::Rejected { reason, .. } => assert!(reason.contains("shutting down")),
+            other => panic!("{other:?}"),
+        }
     }
 }

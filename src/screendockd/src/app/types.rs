@@ -10,7 +10,7 @@ use thiserror::Error;
 
 use crate::core::reconfig::{LiveSettings, PlanOptions, ReconfigAction, ReconfigPlan};
 use crate::core::session::{SessionError, SessionHandle, SessionSettings};
-use crate::ports::control::Command;
+use crate::ports::command::Command;
 use crate::ports::display::{DisplayProvider, Rect, VirtualMonitor};
 use crate::ports::encode::{EncodeError, Encoder, EncoderSettings};
 use crate::ports::frame_source::{CaptureArea, FrameSource};

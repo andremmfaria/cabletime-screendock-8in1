@@ -23,7 +23,8 @@ use crate::app::pipeline::{EncoderBuilder, EncoderPipeline, PipelineKnobs, Pipel
 use crate::app::supervisor::{PipelineHandle, ReloadFn, Supervisor};
 use crate::core::reconfig::LiveSettings;
 use crate::ports::capture::{CaptureArea, CaptureError, CaptureTarget};
-use crate::ports::control::Command;
+use crate::ports::command::Command;
+use crate::ports::control::ControlCall;
 use crate::ports::encode::EncoderSettings;
 use crate::utils::config::Config;
 use crate::utils::types::FallbackPolicy;
@@ -172,9 +173,9 @@ impl Services {
         let server = if config.control.enabled {
             match socket_path(&config.control) {
                 Some(path) => Some(
-                    ControlServer::start(&path, commands.clone()).with_context(|| {
-                        format!("failed to start the control socket at {path:?}")
-                    })?,
+                    ControlServer::start(&path, request_sink(commands.clone())).with_context(
+                        || format!("failed to start the control socket at {path:?}"),
+                    )?,
                 ),
                 None => {
                     tracing::warn!(
@@ -218,6 +219,23 @@ impl Services {
         if let Some(thread) = self.supervisor.take() {
             let _ = thread.join();
         }
+    }
+}
+
+/// The control server's sink: every call becomes a [`Command::Request`] for the supervisor, and
+/// is handed back when the supervisor is gone.
+fn request_sink(
+    commands: Sender<Command>,
+) -> impl Fn(ControlCall) -> Result<(), ControlCall> + Send + Sync + 'static {
+    // A refused command cannot be taken apart again without a catch-all arm, and requests are
+    // small and rare, so the call is cloned to be handed back.
+    move |call| {
+        commands
+            .send(Command::Request {
+                request: call.request.clone(),
+                reply: call.reply.clone(),
+            })
+            .map_err(|_| call)
     }
 }
 

@@ -10,7 +10,7 @@ use std::time::Duration;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use crate::adapters::control::ControlServer;
-use crate::ports::control::Command as ControlCommand;
+use crate::ports::command::Command as ControlCommand;
 #[cfg(feature = "tools")]
 use crate::tools::validation::IsolateMode;
 use crate::utils::config::CaptureBackendChoice;

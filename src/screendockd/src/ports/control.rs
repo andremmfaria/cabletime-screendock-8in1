@@ -1,7 +1,7 @@
-//! Control port: the command the control server and the signal handler hand to the daemon, and
-//! the client interface `screendockd ctl` uses.
+//! Control port: the call the control server hands to its sink, and the client interface
+//! `screendockd ctl` uses.
 
-pub use super::types::{Command, ControlClient, ControlError};
+pub use super::types::{ControlCall, ControlClient, ControlError, ControlSink};
 
 impl From<crate::protocol::control::ControlWireError> for ControlError {
     fn from(e: crate::protocol::control::ControlWireError) -> Self {

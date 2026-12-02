@@ -9,7 +9,7 @@ use crate::core::display_policy::{decide, place_for_backend, place_monitor};
 use crate::core::reconfig::{LiveSettings, PlanOptions, ReconfigAction, ReconfigPlan};
 use crate::core::types::DisplayDecision;
 use crate::ports::capture::CaptureArea;
-use crate::ports::control::Command;
+use crate::ports::command::Command;
 use crate::ports::display::{DisplayProvider, MonitorName, MonitorSpec, Rect};
 use crate::utils::types::{DisplayMode, FallbackPolicy, VirtualDisplayConfig};
 use tracing::warn;
