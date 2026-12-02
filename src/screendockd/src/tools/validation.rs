@@ -554,7 +554,7 @@ mod tests {
 
     #[test]
     fn isolate_both_with_session_waits_for_the_handshake_before_video() {
-        use crate::testing::fake_dock::{FakeDock, FakeDockConfig};
+        use screendock_testkit::fake_dock::{FakeDock, FakeDockConfig};
         let (dock, mut mi00, mut mi01) = FakeDock::spawn_with_video(FakeDockConfig::fresh());
         let mut p = params(IsolateMode::Both);
         p.duration = Duration::from_millis(1500);

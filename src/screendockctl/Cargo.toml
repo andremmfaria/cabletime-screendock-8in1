@@ -1,0 +1,32 @@
+[package]
+name = "screendockctl"
+version.workspace = true
+edition.workspace = true
+description = "Control client of the unofficial ScreenDock driver: reads and changes the settings of a running screendockd through its control socket. Not affiliated with or endorsed by CableTime."
+license.workspace = true
+
+[[bin]]
+name = "screendockctl"
+path = "src/main.rs"
+
+[dependencies]
+# The control client, the request and response types and the socket path rule.
+screendock-link = { workspace = true }
+# main.rs and commands: application-boundary error type; the exit code of a failure is 1.
+anyhow = { workspace = true }
+# commands/types.rs: argument parsing.
+clap = { workspace = true }
+# utils/config.rs: only the [control] section of the daemon's TOML file is read.
+serde = { workspace = true }
+toml = { workspace = true }
+dirs = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+# tests/ctl runs the built binary.
+screendock-testkit = { workspace = true }
+
+[[test]]
+name = "ctl"
+path = "tests/ctl/main.rs"

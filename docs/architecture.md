@@ -33,7 +33,7 @@ The dock exposes two HID interfaces under one VID/PID. MI_00 is the JSON-RPC con
 | `protocol::messages` | Exact bytes of every host message on MI_00 other than the heartbeat | Implemented, unit tested |
 | `protocol::inbound` | `InboundAssembler` and `parse_dock_message`: reassembly and classification of the dock's MI_00 messages | Implemented, unit tested |
 | `core::session` | The MI_00 dock session over any `DockTransport`: `Session`, `SessionHandle`, `SessionState`, `SessionSettings` and the handshake state machine, split into `settings`, `state`, `events`, `reader`, `heartbeat` and `controller` modules. See [protocol-implementation.md](protocol-implementation.md#session-handshake) |
-| `testing::fake_dock` | A simulated dock over Unix datagram socket pairs, used by session, daemon and validation tests. Not used by the daemon | Implemented, loopback tested. Requires on-device validation |
+| `screendock_testkit::fake_dock` | A simulated dock over Unix datagram socket pairs, in the `screendock-testkit` crate, used by session, daemon and validation tests. Not used by the daemon | Implemented, loopback tested. Requires on-device validation |
 | `protocol::annexb` | Splits an Annex-B H.264 stream into dock messages (keyframe bundle, single inter-frame NALs) | Implemented, unit tested |
 | `tools::validation` | Replay timing and heartbeat isolation routines used by the CLI. They run the dock session first when video is sent with an MI_00 handle | Implemented, loopback tested. Requires on-device validation |
 | `cli` | Argument definitions (`args`), shared helpers (`support`), `vdisplay` (`probe`, `cleanup`) and one handler per subcommand (`discover`, `capture`, `run`, and with feature `tools` `replay`, `isolate`, `bench`). It is the composition root: it builds the adapters and passes them to the app, the core and the tools | Implemented |
@@ -87,7 +87,7 @@ Every source directory has a `types.rs` that holds the declarations of that dire
 | `app` | `Supervisor`, the `PipelineHandle` trait, `NullPipeline`, `ReloadFn`, `EncoderPipeline`, `MonitorManager`, `MonitorPipeline` and the apply and verify timeouts |
 | `cli` | the clap argument structs and enums, the parsed command and `Services` (the supervisor, SIGHUP and control socket of a running daemon) |
 | `tools` | the replay, isolate, heartbeat and bench parameter, report and statistics types and their errors |
-| `testing` | `FakeDock`, `FakeDockConfig`, `StartedReply`, `VideoStats` and the fake dock state |
+| `screendock-testkit` `fake_dock` | `FakeDock`, `FakeDockConfig`, `StartedReply`, `VideoStats` and the fake dock state |
 
 ## Live settings and change classes
 
@@ -115,26 +115,24 @@ Placement, name and backend changes in mirror mode need no action; the new value
 | Feature | Default | Effect |
 |---|---|---|
 | `tools` | yes | Compiles the `tools` module and the `replay`, `isolate` and `bench` subcommands. Without it the library and the `discover`, `capture` and `run` commands still build, which shows that core, ports, adapters and app do not depend on the tools |
-| `testing` | no | Compiles `testing::fake_dock`. The crate enables it for its own tests through a dev-dependency on itself, so `cargo test` always includes it and a normal or release build never does |
 | `capture-wayland` | no | Wayland capture backend and the portal display, built into the packages |
 | `encode-ffmpeg` | no | libx264 encoder |
 
 ## Layering rules
 
-Layers, lowest first: `utils`, `protocol`, `ports`, `core`, `adapters`, `app`, `cli`. `utils` is the cross-cutting base layer: configuration loading, logging setup and the plain value types shared by several layers (`utils::types`), no domain logic, and it imports nothing else from the crate. `pipeline` is the video loop and the state it shares with the supervisor: it imports `ports`, `protocol`, `core::session`, `core::keyframe`, `core::display_info` and `utils`, and never `app`, `core::reconfig` or the capture and display adapters. `tools` and `testing` are satellites.
+Layers, lowest first: `utils`, `protocol`, `ports`, `core`, `adapters`, `app`, `cli`. `utils` is the cross-cutting base layer: configuration loading, logging setup and the plain value types shared by several layers (`utils::types`), no domain logic, and it imports nothing else from the crate. `pipeline` is the video loop and the state it shares with the supervisor: it imports `ports`, `protocol`, `core::session`, `core::keyframe`, `core::display_info` and `utils`, and never `app`, `core::reconfig` or the capture and display adapters. `tools` is a satellite.
 
-The layers are split over two crates. `screendock-link` holds `utils`, `protocol`, `ports`, `core`, `adapters` and `pipeline`: the wire protocol, the dock session, the hidraw transport, the encoders, the control socket protocol, the video pipeline and the configuration sections the protocol and pipeline read. It holds no capture side or Linux only dependencies; its only platform dependency is `libc` under `cfg(unix)`, and `deploy/check-layers.sh` fails when its manifest names `x11rb`, `rustix`, `memmap2`, `signal-hook`, `zbus`, `pipewire`, `ashpd`, `tokio` or `screendockd`, when `libc` sits outside the `cfg(unix)` table, or when its sources name a crate above it. `screendockd` depends on `screendock-link` and holds the capture and display adapters, `app` (the supervisor, the monitor manager and the pipeline hand-over), `core::reconfig` and `core::display_policy`, `cli`, `tools`, `testing` and the daemon. The layer rules apply inside each crate, and `deploy/check-layers.sh` checks every crate under `src/`.
+The layers are split over three crates; the third, `screendock-testkit`, holds the simulated dock and the display helpers for tests, depends on `screendock-link` only, and is a dev-dependency of the crates that test with it, so `deploy/check-trees.sh` fails when it shows up in a normal tree. `screendock-link` holds `utils`, `protocol`, `ports`, `core`, `adapters` and `pipeline`: the wire protocol, the dock session, the hidraw transport, the encoders, the control socket protocol, the video pipeline and the configuration sections the protocol and pipeline read. It holds no capture side or Linux only dependencies; its only platform dependency is `libc` under `cfg(unix)`, and `deploy/check-layers.sh` fails when its manifest names `x11rb`, `rustix`, `memmap2`, `signal-hook`, `zbus`, `pipewire`, `ashpd`, `tokio` or `screendockd`, when `libc` sits outside the `cfg(unix)` table, or when its sources name a crate above it. `screendockd` depends on `screendock-link` and holds the capture and display adapters, `app` (the supervisor, the monitor manager and the pipeline hand-over), `core::reconfig` and `core::display_policy`, `cli`, `tools` and the daemon. The layer rules apply inside each crate, and `deploy/check-layers.sh` checks every crate under `src/`.
 
 | Layer | May import | Must not import |
 |---|---|---|
 | `utils` | std and external crates | any crate module |
-| `protocol` | `utils::config` (only `protocol::display`), `utils::types` | ports, core, adapters, app, cli, tools, testing |
-| `ports` | protocol, utils | core, adapters, app, cli, tools, testing |
-| `core` | protocol, ports, utils | adapters, app, cli, tools, testing (outside unit tests) |
+| `protocol` | `utils::config` (only `protocol::display`), `utils::types` | ports, core, adapters, app, cli, tools |
+| `ports` | protocol, utils | core, adapters, app, cli, tools |
+| `core` | protocol, ports, utils | adapters, app, cli, tools (outside unit tests) |
 | `adapters` | ports, protocol, utils | core, app, cli |
 | `app` | core, ports, protocol, utils | adapters, cli (outside unit tests) |
 | `tools` | core, ports, protocol, utils | adapters (outside unit tests) |
-| `testing` | adapters, ports, protocol | core, app, cli |
 | `cli` | everything | nothing |
 
 `mod.rs` files declare submodules and use no glob re-exports. Every directory declares `pub mod types;`, and the modules re-export their public types from `types` at the paths they have always had.
@@ -156,4 +154,4 @@ The command line lives in `src/screendockd/src/cli/`. The binary provides `disco
 
 ## Tests
 
-`cargo test --workspace` in `src` runs unit tests and the integration tests in `tests/`, grouped by area: `protocol` (framing, the EDID parser and the control wire format; in `screendock-link`), `session` (the session and the live reconfiguration against a simulated dock), `capture` (X11 capture, virtual monitors on Xorg, sway and headless GNOME Shell, and the watcher sources) and `e2e` (the daemon, its control socket and its reaction to outside display changes against Xvfb, Xorg and sway) and, with `--features encode-ffmpeg`, `encode` (the libx264 encoder; in `screendock-link`). The `protocol` and `encode` groups live in `src/screendock-link/tests/`, the others in `src/screendockd/tests/`. Shared server and painting helpers are in `tests/support/` (`xorg`, `sway` and `mutter`, with the Xvfb and X11 painter in `mod.rs`). Hardware access is replaced by a regular file, pipe or socket through `HidrawHandle::from_file`, and the dock's conversation by `testing::fake_dock`. No default test needs a dock or a hidraw node. Tests that start a display server or compositor skip when it is not installed, unless the matching `SCREENDOCK_REQUIRE_*` variable is set. See [testing.md](testing.md).
+`cargo test --workspace` in `src` runs unit tests and the integration tests in `tests/`, grouped by area: `protocol` (framing, the EDID parser and the control wire format; in `screendock-link`), `session` (the session and the daemon loop against a simulated dock in `screendock-link`, the live reconfiguration in `screendockd`), `capture` (X11 capture, virtual monitors on Xorg, sway and headless GNOME Shell, and the watcher sources) and `e2e` (the daemon, its control socket and its reaction to outside display changes against Xvfb, Xorg and sway) and, with `--features encode-ffmpeg`, `encode` (the libx264 encoder; in `screendock-link`). The `protocol`, `session` (handshake and dock) and `encode` groups live in `src/screendock-link/tests/`, the others in `src/screendockd/tests/`. Shared server and painting helpers are in the `screendock-testkit` crate (Xvfb, the X11 painter and the dummy Xorg server), with `tests/support/` in `screendockd` re-exporting them next to the `sway` and `mutter` helpers. Hardware access is replaced by a regular file, pipe or socket through `HidrawHandle::from_file`, and the dock's conversation by `screendock_testkit::fake_dock`. No default test needs a dock or a hidraw node. Tests that start a display server or compositor skip when it is not installed, unless the matching `SCREENDOCK_REQUIRE_*` variable is set. See [testing.md](testing.md).

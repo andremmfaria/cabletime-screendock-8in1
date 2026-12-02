@@ -19,13 +19,13 @@ use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget, Frame, Pi
 use screendock_link::protocol::control::{ControlRequest, ControlResponse};
 use screendock_link::protocol::display::{DisplayGeometry, Orientation};
 use screendock_link::protocol::framing::{MessageBuilder, PictureSize};
+use screendock_testkit::fake_dock::{FakeDock, FakeDockConfig};
 use screendockd::adapters::capture::source::CaptureSource;
 use screendockd::app::pipeline::EncoderPipeline;
 use screendockd::app::supervisor::Supervisor;
 use screendockd::core::reconfig::LiveSettings;
 use screendockd::ports::capture::{CaptureBackend, CaptureError};
 use screendockd::ports::command::Command;
-use screendockd::testing::fake_dock::{FakeDock, FakeDockConfig};
 use screendockd::utils::config::load_from_path;
 
 struct Solid;

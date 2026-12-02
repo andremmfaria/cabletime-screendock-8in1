@@ -62,9 +62,6 @@ default = ["tools"]
 # Hardware validation and measurement tools: the replay, isolate and bench subcommands and
 # the tools module.
 tools = []
-# testing::fake_dock for tests; enabled only through the self dev-dependency, never in a
-# shipped build.
-testing = []
 capture-wayland = ["dep:ashpd", "dep:pipewire", "dep:tokio", "dep:zbus"]
 encode-ffmpeg = ["screendock-link/encode-ffmpeg"]
 
@@ -72,7 +69,7 @@ encode-ffmpeg = ["screendock-link/encode-ffmpeg"]
 tempfile = { workspace = true }
 # tests/capture and the sway test helper write and read PNG files.
 png = { workspace = true }
-screendockd = { path = ".", default-features = false, features = ["testing"] }
+screendock-testkit = { workspace = true }
 
 [[test]]
 name = "session"

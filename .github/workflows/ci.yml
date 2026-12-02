@@ -83,14 +83,13 @@ jobs:
       - name: Build the link crate alone
         run: cargo build -p screendock-link
 
-      # The testing feature is enabled only through the dev-dependency, so a shipped build
-      # must not list it.
-      - name: Check the shipped feature graph
-        run: |
-          if cargo tree -p screendockd -e normal,features -f '{p} {f}' | grep -q testing; then
-            echo "the testing feature is enabled in a normal build"
-            exit 1
-          fi
+      # The test support crate is a dev-dependency only, so no shipped crate may list it in its
+      # normal tree.
+      - name: Check the shipped dependency graph
+        run: ../deploy/check-trees.sh
+
+      - name: Build the test support crate alone
+        run: cargo build -p screendock-testkit
 
       # SCREENDOCK_REQUIRE_XVFB turns "Xvfb missing or unusable" from a skip into a failure, so
       # the X11 capture tests cannot silently stop running in CI.

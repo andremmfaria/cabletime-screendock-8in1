@@ -33,6 +33,8 @@ encode-ffmpeg = ["dep:ffmpeg-next"]
 
 [dev-dependencies]
 tempfile = { workspace = true }
+# tests/session drives the session against the simulated dock.
+screendock-testkit = { workspace = true }
 
 [[test]]
 name = "protocol"
@@ -42,3 +44,7 @@ path = "tests/protocol/main.rs"
 name = "encode"
 path = "tests/encode/main.rs"
 required-features = ["encode-ffmpeg"]
+
+[[test]]
+name = "session"
+path = "tests/session/main.rs"

@@ -11,8 +11,6 @@ pub mod app;
 pub mod cli;
 pub mod core;
 pub mod ports;
-#[cfg(any(test, feature = "testing"))]
-pub mod testing;
 #[cfg(feature = "tools")]
 pub mod tools;
 pub mod utils;

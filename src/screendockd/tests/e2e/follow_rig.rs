@@ -19,6 +19,7 @@ use screendock_link::ports::encode::{
 use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget, Frame, PixelFormat};
 use screendock_link::protocol::control::{ControlRequest, ControlResponse};
 use screendock_link::protocol::framing::PictureSize;
+use screendock_testkit::fake_dock::{FakeDock, FakeDockConfig};
 use screendockd::adapters::capture::source::CaptureSource;
 use screendockd::adapters::display::SystemDisplayProvider;
 use screendockd::app::monitor::{MonitorManager, MonitorPipeline};
@@ -27,7 +28,6 @@ use screendockd::app::supervisor::Supervisor;
 use screendockd::core::reconfig::LiveSettings;
 use screendockd::ports::capture::{CaptureBackend, CaptureError};
 use screendockd::ports::command::Command;
-use screendockd::testing::fake_dock::{FakeDock, FakeDockConfig};
 use screendockd::utils::config::load_from_path;
 use screendockd::utils::types::DisplayMode;
 

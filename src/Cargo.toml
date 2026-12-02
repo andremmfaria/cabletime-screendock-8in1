@@ -2,17 +2,20 @@
 # the version of every path entry below, so a bump is one command. The lock file is not committed.
 [workspace]
 resolver = "2"
-members = ["screendock-link", "screendockd"]
+members = ["screendock-link", "screendock-testkit", "screendockd"]
 
 [workspace.package]
-version = "2.1.9"
+version = "2.1.10"
 edition = "2021"
 license = "MIT"
 
 # Every external dependency is declared here once; members refer to it with `workspace = true`.
 # Entries for the workspace's own crates go in this table with a `path` and the workspace version.
 [workspace.dependencies]
-screendock-link = { path = "screendock-link", version = "2.1.9" }
+screendock-link = { path = "screendock-link", version = "2.1.10" }
+# Dev-dependency only, so it carries no version: `cargo package` then drops it from the packaged
+# manifests instead of looking for it in a registry.
+screendock-testkit = { path = "screendock-testkit" }
 thiserror = "1"
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"

@@ -54,15 +54,14 @@ rule() {
 }
 
 for root in "${roots[@]}"; do
-    # Layers, lowest first: utils, protocol, ports, core, adapters, app, cli. tools and testing are satellites.
-    rule "$root" utils 'crate::(protocol|ports|core|adapters|app|cli|tools|testing)\b'
-    rule "$root" protocol 'crate::(ports|core|adapters|app|cli|tools|testing)\b'
-    rule "$root" ports 'crate::(core|adapters|app|cli|tools|testing)\b'
-    rule "$root" core 'crate::(adapters|app|cli|tools|testing)\b'
+    # Layers, lowest first: utils, protocol, ports, core, adapters, app, cli. tools is a satellite.
+    rule "$root" utils 'crate::(protocol|ports|core|adapters|app|cli|tools)\b'
+    rule "$root" protocol 'crate::(ports|core|adapters|app|cli|tools)\b'
+    rule "$root" ports 'crate::(core|adapters|app|cli|tools)\b'
+    rule "$root" core 'crate::(adapters|app|cli|tools)\b'
     rule "$root" adapters 'crate::(core|app|cli)\b'
     rule "$root" app 'crate::(adapters|cli)\b'
     rule "$root" tools 'crate::adapters\b' tools/bench.rs tools/heartbeat_loop.rs tools/validation.rs
-    rule "$root" testing 'crate::(core|app|cli)\b'
 
     # Boundaries between the crates: the link crate holds nothing that only builds on Linux, so its
     # manifest must not name the capture side dependencies, the daemon or a later crate, and `libc`
@@ -79,6 +78,18 @@ for root in "${roots[@]}"; do
         if grep -rnE '\b(screendockd|screendock_capture)::' "$root/src" "$root/tests" --include='*.rs' >/dev/null 2>&1; then
             echo "layer violation: the link crate names a crate above it"
             grep -rnE '\b(screendockd|screendock_capture)::' "$root/src" "$root/tests" --include='*.rs'
+            fail=1
+        fi
+    fi
+    # The test support crate sits beside the others: it names the link crate only, and the Linux only
+    # crates it uses for the display helpers stay inside a target table.
+    if [ "$(basename "$root")" = screendock-testkit ]; then
+        if grep -nE '^(screendockd|screendock-capture|screendockctl)[[:space:]]*=' "$root/Cargo.toml"; then
+            echo "layer violation: ${root#"$repo"/}/Cargo.toml names a crate the test support crate must not have"
+            fail=1
+        fi
+        if awk '/^\[/ { target = ($0 ~ /^\[target\./) } /^(x11rb|rustix|memmap2|signal-hook|zbus|pipewire|ashpd|tokio)[[:space:]]*=/ && !target { bad = 1 } END { exit !bad }' "$root/Cargo.toml"; then
+            echo "layer violation: ${root#"$repo"/}/Cargo.toml lists a Linux only crate outside a target table"
             fail=1
         fi
     fi

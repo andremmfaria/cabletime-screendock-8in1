@@ -45,11 +45,13 @@ step() { # step <command...>
 if grep -qs '^\[workspace\]' Cargo.toml; then
     pkg=(-p screendockd)
     link=(-p screendock-link)
+    kit=(-p screendock-testkit)
     all=(--workspace)
     both=(--features screendockd/encode-ffmpeg,screendockd/capture-wayland,screendock-link/encode-ffmpeg)
 else
     pkg=()
     link=()
+    kit=()
     all=()
     both=(--features encode-ffmpeg,capture-wayland)
 fi
@@ -64,9 +66,13 @@ step cargo clippy "${pkg[@]}" --all-targets --features encode-ffmpeg,capture-way
 step cargo test "${all[@]}"
 step cargo test "${all[@]}" "${both[@]}"
 step cargo build "${link[@]}"
+step cargo build "${kit[@]}"
 step cargo build "${pkg[@]}" --no-default-features
 step cargo build --release "${pkg[@]}" --features encode-ffmpeg,capture-wayland
 step "$here/check-layers.sh"
+if grep -qs '^\[workspace\]' Cargo.toml; then
+    step "$here/check-trees.sh"
+fi
 if [ -n "${BASELINE:-}" ]; then
     step "$here/check-test-names.sh" "$BASELINE"
 fi

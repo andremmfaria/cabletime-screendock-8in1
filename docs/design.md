@@ -28,7 +28,7 @@ Not covered:
 
 ## Architecture
 
-The architecture is described in [architecture.md](architecture.md): one process, a video loop (capture, encode, frame, write) on the calling thread, a dock session on MI_00 (heartbeat, reader and controller threads), and a supervisor thread that owns the live settings and serves the control socket. The crate is layered `utils`, `protocol`, `ports`, `core`, `adapters`, `app`, `cli`, with `tools` and `testing` as satellites. The import rules of each layer are in the layering table of that page.
+The architecture is described in [architecture.md](architecture.md): one process, a video loop (capture, encode, frame, write) on the calling thread, a dock session on MI_00 (heartbeat, reader and controller threads), and a supervisor thread that owns the live settings and serves the control socket. The crate is layered `utils`, `protocol`, `ports`, `core`, `adapters`, `app`, `cli`, with `tools` as a satellite. The import rules of each layer are in the layering table of that page.
 
 The code is two crates in the cargo workspace rooted at `src/Cargo.toml`: `src/screendock-link`, the dock side (protocol, session, transport, encode, control, pipeline), and `src/screendockd`, with a library and a thin binary, which holds capture, display, the supervisor, the command line and the daemon. The repository layout:
 
@@ -106,7 +106,7 @@ Mechanism code moves bytes and calls the system; policy code decides what they m
 | Packaging | `cargo-deb`, `cargo-generate-rpm`, systemd user unit, udev rule `deploy/99-screendock.rules` |
 | CI | GitHub Actions: `ci.yml`, `tag-release.yml` (tags the version and calls `package.yml`), `package.yml` |
 
-Cargo features: `tools` (default), `testing`, `capture-wayland` and `encode-ffmpeg`; see [architecture.md](architecture.md#cargo-features).
+Cargo features: `tools` (default), `capture-wayland` and `encode-ffmpeg`; see [architecture.md](architecture.md#cargo-features).
 
 ## Validation status
 
