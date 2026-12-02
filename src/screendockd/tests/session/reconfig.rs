@@ -6,6 +6,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use screendockd::adapters::capture::source::CaptureSource;
 use screendockd::adapters::encode::prerecorded::PrerecordedEncoder;
 use screendockd::app::daemon::{run, DaemonError, DaemonParams, DaemonReport, PipelineKnobs};
 use screendockd::app::pipeline::{EncoderBuilder, EncoderPipeline, PipelineState};
@@ -33,7 +34,7 @@ impl CaptureBackend for Solid {
     }
     fn next_frame(&mut self) -> Result<Frame, CaptureError> {
         std::thread::sleep(Duration::from_millis(5));
-        Frame::new(2, 2, PixelFormat::Bgrx8888, 8, vec![0; 16])
+        Ok(Frame::new(2, 2, PixelFormat::Bgrx8888, 8, vec![0; 16])?)
     }
 }
 
@@ -152,7 +153,16 @@ fn live_bitrate_and_keyframe_interval_changes_need_no_new_handshake() {
     let stop = Arc::new(AtomicBool::new(false));
     let daemon = {
         let stop = Arc::clone(&stop);
-        std::thread::spawn(move || run(mi00, mi01, &mut Solid, &mut recorder, &params, &stop))
+        std::thread::spawn(move || {
+            run(
+                mi00,
+                mi01,
+                &mut CaptureSource::new(Box::new(Solid)),
+                &mut recorder,
+                &params,
+                &stop,
+            )
+        })
     };
 
     wait_for("video", || keyframes.lock().unwrap().len() > 20);
@@ -412,7 +422,7 @@ impl CaptureBackend for Tracking {
     }
     fn next_frame(&mut self) -> Result<Frame, CaptureError> {
         std::thread::sleep(Duration::from_millis(5));
-        Frame::new(2, 2, PixelFormat::Bgrx8888, 8, vec![0; 16])
+        Ok(Frame::new(2, 2, PixelFormat::Bgrx8888, 8, vec![0; 16])?)
     }
     fn retarget(&mut self, target: CaptureTarget) -> Result<(), CaptureError> {
         self.targets.lock().unwrap().push(target);
@@ -526,7 +536,7 @@ fn rig(refused_by_encoder: Option<PictureSize>) -> Rig {
             run(
                 mi00,
                 mi01,
-                &mut Tracking { targets },
+                &mut CaptureSource::new(Box::new(Tracking { targets })),
                 first.as_mut(),
                 &params,
                 &stop,

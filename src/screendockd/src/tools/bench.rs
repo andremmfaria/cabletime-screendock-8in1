@@ -211,7 +211,7 @@ mod tests {
         }
         fn next_frame(&mut self) -> Result<Frame, CaptureError> {
             std::thread::sleep(Duration::from_millis(5));
-            Frame::new(2, 2, PixelFormat::Bgrx8888, 8, vec![0; 16])
+            Ok(Frame::new(2, 2, PixelFormat::Bgrx8888, 8, vec![0; 16])?)
         }
     }
 

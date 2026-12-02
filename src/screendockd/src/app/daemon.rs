@@ -30,8 +30,8 @@ use super::types::{
 };
 use crate::core::keyframe::KeyframeClock;
 use crate::core::session::{Session, SessionHandle};
-use crate::ports::capture::{CaptureBackend, CaptureError};
 use crate::ports::encode::{Encoder, RateSettings};
+use crate::ports::frame_source::{FrameError, FrameSource};
 use crate::ports::transport::DockTransport;
 use crate::protocol::framing::{MessageBuilder, ReportId};
 
@@ -40,7 +40,7 @@ use crate::protocol::framing::{MessageBuilder, ReportId};
 pub fn run(
     mi00: impl DockTransport,
     mut mi01: impl DockTransport,
-    capture: &mut dyn CaptureBackend,
+    capture: &mut dyn FrameSource,
     encoder: &mut dyn Encoder,
     params: &DaemonParams,
     stop: &AtomicBool,
@@ -89,7 +89,7 @@ pub fn run(
 
 fn video_loop(
     mi01: &mut impl DockTransport,
-    capture: &mut dyn CaptureBackend,
+    capture: &mut dyn FrameSource,
     base_encoder: &mut dyn Encoder,
     params: &DaemonParams,
     session: &SessionHandle,
@@ -328,7 +328,7 @@ fn rebuild_pipeline(
         match parts.capture.retarget(new.capture_target()) {
             Ok(()) => {}
             // A backend that cannot change its rate still serves a new encoder rate.
-            Err(CaptureError::Unsupported(_)) if new.area == current.area => {}
+            Err(FrameError::Unsupported(_)) if new.area == current.area => {}
             Err(e) => return Err(e.to_string()),
         }
     }
@@ -353,8 +353,8 @@ mod tests {
     use crate::adapters::transport::hidraw::HidrawHandle;
     use crate::app::types::PipelineState;
     use crate::core::session::{SessionError, SessionSettings};
-    use crate::ports::capture::{CaptureError, Frame, PixelFormat};
     use crate::ports::encode::EncoderSettings;
+    use crate::ports::frame_source::{Frame, PixelFormat};
     use crate::protocol::display::DisplayGeometry;
     use crate::protocol::display::Orientation;
     use crate::protocol::framing::{parse_chunks, PictureSize};
@@ -366,14 +366,14 @@ mod tests {
         fail_first: u32,
     }
 
-    impl CaptureBackend for Solid {
+    impl FrameSource for Solid {
         fn name(&self) -> &'static str {
             "solid"
         }
-        fn next_frame(&mut self) -> Result<Frame, CaptureError> {
+        fn next_frame(&mut self) -> Result<Frame, FrameError> {
             if self.fail_first > 0 {
                 self.fail_first -= 1;
-                return Err(CaptureError::Connection("synthetic".into()));
+                return Err(FrameError::Source("synthetic".into()));
             }
             std::thread::sleep(Duration::from_millis(2));
             Frame::new(2, 2, PixelFormat::Bgrx8888, 8, vec![0; 16])

@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use thiserror::Error;
 
-pub use crate::ports::display::{ExtendBackend, X11Tier, DEFAULT_MONITOR_NAME};
+pub use crate::ports::display::{ExtendBackend, X11Tier};
+pub use crate::ports::frame_source::DEFAULT_MONITOR_NAME;
 use crate::protocol::edid::EdidMode;
 
 /// How long to wait for the dock's ready announcement before deciding whether it already

@@ -6,6 +6,7 @@
 //! picks one once at startup and hands back a boxed trait object, so the rest of the daemon
 //! never names a concrete backend.
 
+pub mod source;
 pub mod types;
 pub mod wayland_portal;
 pub mod x11_shm;

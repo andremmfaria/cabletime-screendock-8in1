@@ -10,6 +10,7 @@ use anyhow::{Context, Result};
 use signal_hook::consts::SIGHUP;
 use signal_hook::iterator::Signals;
 
+use crate::adapters::capture::source::CaptureSource;
 use crate::adapters::capture::{create_backend, create_backend_at};
 use crate::adapters::control::{socket_path, ControlServer};
 use crate::adapters::display::SystemDisplayProvider;
@@ -132,10 +133,11 @@ pub(super) fn run(args: RunArgs, config: &Config, config_path: Option<&PathBuf>)
         max_consecutive_errors: DEFAULT_MAX_CONSECUTIVE_ERRORS,
         pipeline,
     };
+    let mut source = CaptureSource::new(capture);
     let result = daemon::run(
         mi00_handle,
         mi01_handle,
-        capture.as_mut(),
+        &mut source,
         encoder.as_mut(),
         &params,
         &stop,

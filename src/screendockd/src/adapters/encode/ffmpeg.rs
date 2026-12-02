@@ -18,8 +18,8 @@ use ffmpeg::{codec, encoder, frame, picture, Dictionary, Packet};
 pub use super::types::FfmpegEncoder;
 use super::types::{SourceScaler, KEYFRAME_CEILING};
 use crate::adapters::encode::messages_from_packet;
-use crate::ports::capture::{Frame, PixelFormat};
 use crate::ports::encode::{EncodeError, Encoder, EncoderSettings, RateSettings, VideoMessage};
+use crate::ports::frame_source::{Frame, PixelFormat};
 
 fn setup_err(e: ffmpeg::Error) -> EncodeError {
     EncodeError::Setup(e.to_string())

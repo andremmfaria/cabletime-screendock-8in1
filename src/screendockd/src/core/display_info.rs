@@ -3,7 +3,8 @@
 
 use std::collections::BTreeMap;
 
-pub use super::types::{DisplayInfo, DisplayInfoSource, DEFAULT_MONITOR_NAME};
+pub use super::types::{DisplayInfo, DisplayInfoSource};
+pub use crate::ports::frame_source::DEFAULT_MONITOR_NAME;
 use crate::protocol::edid::{Edid, EdidMode, RefreshMilliHz};
 use crate::utils::types::EdidSource;
 

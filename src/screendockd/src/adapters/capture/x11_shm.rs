@@ -183,13 +183,13 @@ impl CaptureBackend for X11ShmCapture {
                 reply.size
             )));
         }
-        Frame::new(
+        Ok(Frame::new(
             u32::from(self.width),
             u32::from(self.height),
             PixelFormat::Bgrx8888,
             stride,
             self.map[..needed].to_vec(),
-        )
+        )?)
     }
 
     fn retarget(&mut self, target: CaptureTarget) -> Result<(), CaptureError> {

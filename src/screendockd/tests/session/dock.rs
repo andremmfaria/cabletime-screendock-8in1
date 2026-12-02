@@ -10,8 +10,8 @@ use screendockd::adapters::encode::prerecorded::PrerecordedEncoder;
 use screendockd::app::daemon::{run, DaemonParams, DaemonReport, PipelineKnobs};
 use screendockd::app::pipeline::PipelineState;
 use screendockd::core::session::SessionSettings;
-use screendockd::ports::capture::{CaptureBackend, CaptureError, Frame, PixelFormat};
 use screendockd::ports::encode::EncoderSettings;
+use screendockd::ports::frame_source::{Frame, FrameError, FrameSource, PixelFormat};
 use screendockd::ports::transport::EdidStore;
 use screendockd::protocol::display::{DisplayGeometry, Orientation};
 use screendockd::testing::fake_dock::{FakeDock, FakeDockConfig};
@@ -19,11 +19,11 @@ use screendockd::utils::types::EdidSource;
 
 struct Solid;
 
-impl CaptureBackend for Solid {
+impl FrameSource for Solid {
     fn name(&self) -> &'static str {
         "solid"
     }
-    fn next_frame(&mut self) -> Result<Frame, CaptureError> {
+    fn next_frame(&mut self) -> Result<Frame, FrameError> {
         std::thread::sleep(Duration::from_millis(5));
         Frame::new(2, 2, PixelFormat::Bgrx8888, 8, vec![0; 16])
     }

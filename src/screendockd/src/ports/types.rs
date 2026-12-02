@@ -117,6 +117,46 @@ pub struct CaptureTarget {
     pub fps: u32,
 }
 
+/// Failures from producing or handling a frame. The texts of the first five variants equal the
+/// texts of the [`CaptureError`] variants of the same name, so a message that crosses the port
+/// reads the same on either side.
+#[derive(Debug, Error)]
+pub enum FrameError {
+    /// The source cannot do what was asked while it runs.
+    #[error("{0} is not supported by this capture backend")]
+    Unsupported(&'static str),
+    /// The source produced a buffer that does not match its stated geometry or format.
+    #[error("invalid frame: {0}")]
+    InvalidFrame(String),
+    /// The requested area does not fit the source.
+    #[error("invalid capture target: {0}")]
+    InvalidTarget(String),
+    /// PNG encoding failed.
+    #[error("png encoding failed: {0}")]
+    Png(String),
+    #[error("i/o error: {0}")]
+    Io(#[from] std::io::Error),
+    /// Any other failure of the source; the text is shown as it is.
+    #[error("{0}")]
+    Source(String),
+}
+
+/// What the video loop reads frames from, independent of where they come from. Object safe, and
+/// `Send` so a boxed source can move into the capture thread.
+pub trait FrameSource: Send {
+    /// Short identifier for logs.
+    fn name(&self) -> &'static str;
+
+    /// Blocks until the next frame is due and returns it.
+    fn next_frame(&mut self) -> Result<Frame, FrameError>;
+
+    /// Points the running source at another area and frame rate. Sources that cannot do this
+    /// keep the default, which refuses.
+    fn retarget(&mut self, _target: CaptureTarget) -> Result<(), FrameError> {
+        Err(FrameError::Unsupported("retargeting while running"))
+    }
+}
+
 /// Frame rate used when the config leaves pacing disabled (`capture.fps = 0`).
 pub const DEFAULT_FPS: u32 = 25;
 

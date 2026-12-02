@@ -8,8 +8,8 @@
 use std::path::Path;
 
 pub use super::types::PrerecordedEncoder;
-use crate::ports::capture::Frame;
 use crate::ports::encode::{EncodeError, Encoder, EncoderSettings, RateSettings, VideoMessage};
+use crate::ports::frame_source::Frame;
 use crate::protocol::annexb::messages_from_annexb;
 
 impl PrerecordedEncoder {
@@ -60,7 +60,7 @@ impl Encoder for PrerecordedEncoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ports::capture::PixelFormat;
+    use crate::ports::frame_source::PixelFormat;
     use crate::protocol::display::{DisplayGeometry, Orientation};
 
     fn settings() -> EncoderSettings {

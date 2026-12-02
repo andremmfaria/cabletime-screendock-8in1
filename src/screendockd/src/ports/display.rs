@@ -3,10 +3,11 @@
 //!
 //! The display policy in `core::display_policy` reads these facts; adapters gather them.
 
+pub use super::frame_source::{Rect, DEFAULT_MONITOR_NAME};
 pub use super::types::{
     DisplayEvent, DisplayEventSink, DisplayFacts, DisplayProvider, DisplayServer, ExtendBackend,
-    MonitorName, MonitorSpec, OutputFacts, OutputId, Rect, VdisplayError, VirtualDisplay,
-    VirtualMonitor, X11Tier, DEFAULT_MONITOR_NAME,
+    MonitorName, MonitorSpec, OutputFacts, OutputId, VdisplayError, VirtualDisplay, VirtualMonitor,
+    X11Tier,
 };
 
 impl MonitorName {
@@ -65,29 +66,6 @@ impl MonitorSpec {
     }
 }
 
-impl Rect {
-    pub fn new(x: i32, y: i32, width: u32, height: u32) -> Self {
-        Self {
-            x,
-            y,
-            width,
-            height,
-        }
-    }
-
-    /// The x coordinate just past the right edge.
-    pub fn right(&self) -> i32 {
-        self.x
-            .saturating_add(i32::try_from(self.width).unwrap_or(i32::MAX))
-    }
-
-    /// The y coordinate just past the bottom edge.
-    pub fn bottom(&self) -> i32 {
-        self.y
-            .saturating_add(i32::try_from(self.height).unwrap_or(i32::MAX))
-    }
-}
-
 impl DisplayFacts {
     /// The output the anchor name selects: `primary` picks the primary output, else the first
     /// one; any other name must match an output name exactly.
@@ -129,12 +107,6 @@ mod tests {
             rect: Rect::new(id as i32 * 1920, 0, 1920, 1080),
             primary,
         }
-    }
-
-    #[test]
-    fn rect_edges_are_just_past_the_rectangle() {
-        let rect = Rect::new(-100, 50, 200, 80);
-        assert_eq!((rect.right(), rect.bottom()), (100, 130));
     }
 
     #[test]

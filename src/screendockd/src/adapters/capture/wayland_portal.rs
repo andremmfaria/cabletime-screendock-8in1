@@ -404,7 +404,8 @@ mod enabled {
                     pixel_format,
                     stride,
                     slice.to_vec(),
-                );
+                )
+                .map_err(CaptureError::from);
                 match state.tx.try_send(message) {
                     Ok(()) => state.last_sent = Some(Instant::now()),
                     Err(TrySendError::Full(_)) => {}

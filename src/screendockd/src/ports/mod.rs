@@ -4,5 +4,6 @@ pub mod capture;
 pub mod control;
 pub mod display;
 pub mod encode;
+pub mod frame_source;
 pub mod transport;
 pub mod types;
