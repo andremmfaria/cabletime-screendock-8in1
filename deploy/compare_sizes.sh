@@ -6,14 +6,14 @@
 # frame and the screenshot scaled to the same size.
 #
 # usage: deploy/compare_sizes.sh [size ...]      (default sizes: 1280x720 900x720 640x360)
-# env:   SCREENDOCKD     path of the built binary (default: src/screendockd/target/release/screendockd)
+# env:   SCREENDOCKD     path of the built binary (default: src/target/release/screendockd)
 #        COMPARE_DISPLAY display number of the private Xvfb (default 150)
 #        COMPARE_SECONDS seconds the daemon runs before it is stopped (default 6)
 # needs: Xvfb, xterm, ffmpeg and ffprobe (with x11grab), python3; the binary built with --features encode-ffmpeg
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-bin=${SCREENDOCKD:-$root/src/screendockd/target/release/screendockd}
+bin=${SCREENDOCKD:-$root/src/target/release/screendockd}
 num=${COMPARE_DISPLAY:-150}
 secs=${COMPARE_SECONDS:-6}
 display=":$num"

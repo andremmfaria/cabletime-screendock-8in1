@@ -1,6 +1,6 @@
 # Testing
 
-All commands run from `src/screendockd`.
+All commands run from `src`, the cargo workspace root; the build directory is `src/target`.
 
 ## Layout
 
@@ -26,7 +26,7 @@ Every directory under `src/` except the crate root has a `types.rs` with its dec
 
 ## Gate set
 
-`deploy/gate.sh` runs the whole set below with the five variables above set, prints one line per command with its elapsed seconds, stops at the first failure and ends with `gate ok`. `GATE_ROOT` names the directory that holds the manifest and `BASELINE` names a directory of recorded test names that the script compares against. `deploy/check-test-names.sh <baseline-dir> [added-name...]` lists the test function names that are missing from or added to such a directory, per feature set, with the module path dropped. The checks that run before every change, from `src/screendockd`: `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings` with the default features, with `--no-default-features`, with `--features encode-ffmpeg`, with `--features capture-wayland` and with `--features encode-ffmpeg,capture-wayland`; `cargo test` and `cargo test --features encode-ffmpeg,capture-wayland` with the five variables above set; `cargo build --no-default-features`; `cargo build --release --features encode-ffmpeg,capture-wayland`. The layer rules in [architecture.md](architecture.md#layering-rules) are checked by `deploy/check-layers.sh`, a search for forbidden `crate::` imports in each layer that exits 1 and prints the offending lines; the only imports it allows are the `#[cfg(test)]` imports in `tools/bench.rs`, `tools/heartbeat_loop.rs`, `tools/validation.rs` and `core/session/tests.rs`.
+`deploy/gate.sh` runs the whole set below with the five variables above set, prints one line per command with its elapsed seconds, stops at the first failure and ends with `gate ok`. `GATE_ROOT` names the directory that holds the manifest and `BASELINE` names a directory of recorded test names that the script compares against. `deploy/check-test-names.sh <baseline-dir> [added-name...]` lists the test function names that are missing from or added to such a directory, per feature set, with the module path dropped. The checks that run before every change, from `src`: `cargo fmt --all --check`; `cargo clippy --workspace --all-targets -- -D warnings` with the default features, then `cargo clippy -p screendockd --all-targets -- -D warnings` with `--no-default-features`, with `--features encode-ffmpeg`, with `--features capture-wayland` and with `--features encode-ffmpeg,capture-wayland`; `cargo test --workspace` and `cargo test --workspace --features screendockd/encode-ffmpeg,screendockd/capture-wayland` with the five variables above set; `cargo build -p screendockd --no-default-features`; `cargo build --release -p screendockd --features encode-ffmpeg,capture-wayland`. The layer rules in [architecture.md](architecture.md#layering-rules) are checked by `deploy/check-layers.sh`, a search for forbidden `crate::` imports in each layer that exits 1 and prints the offending lines; the only imports it allows are the `#[cfg(test)]` imports in `tools/bench.rs`, `tools/heartbeat_loop.rs`, `tools/validation.rs` and `core/session/tests.rs`.
 
 ## Test evidence by feature
 
@@ -54,16 +54,16 @@ The display, Mutter and sway live tests need the matching `SCREENDOCK_REQUIRE_*`
 ## Default checks
 
 ```text
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
 ```
 
 CI runs the same checks, plus a clippy run with `--features capture-wayland` after installing the PipeWire development packages, one clippy run with `--features encode-ffmpeg,capture-wayland`, and a separate `encode-ffmpeg` job that installs the libav development packages and runs clippy and the full test suite with `--features encode-ffmpeg`. No default test needs a dock, a hidraw node or a physical display. Hardware access is replaced by a regular file or pipe through `HidrawHandle::from_file`.
 
 ## Test groups
 
-The integration tests are grouped by area, one test target per group: `cargo test --test protocol`, `cargo test --test session`, `cargo test --test capture`, `cargo test --test e2e` and `cargo test --test encode --features encode-ffmpeg`. The `capture` and `e2e` groups share the Xvfb, Xorg and X11 painter helpers in `tests/support/`.
+The integration tests are grouped by area, one test target per group: `cargo test -p screendockd --test protocol`, `cargo test -p screendockd --test session`, `cargo test -p screendockd --test capture`, `cargo test -p screendockd --test e2e` and `cargo test -p screendockd --test encode --features encode-ffmpeg`. The `capture` and `e2e` groups share the Xvfb, Xorg and X11 painter helpers in `tests/support/`.
 
 ## Capture, Stage 1: Xvfb
 
@@ -81,14 +81,14 @@ Requirements: `Xvfb` on `PATH` (Debian and Ubuntu package `xvfb`) and a writable
 - On a host where `/tmp/.X11-unix` is not writable by the current user, run the tests in a mount namespace that provides one:
 
 ```text
-SCREENDOCK_REQUIRE_XVFB=1 bwrap --dev-bind / / --tmpfs /tmp/.X11-unix cargo test --test capture
+SCREENDOCK_REQUIRE_XVFB=1 bwrap --dev-bind / / --tmpfs /tmp/.X11-unix cargo test -p screendockd --test capture
 ```
 
 Manual run of the same path:
 
 ```text
 Xvfb :99 -screen 0 1280x720x24 -nolisten tcp &
-DISPLAY=:99 cargo run -- capture --backend x11 --frames 3 --out-dir /tmp/capture-out
+DISPLAY=:99 cargo run -p screendockd -- capture --backend x11 --frames 3 --out-dir /tmp/capture-out
 ```
 
 The PNG files show the empty Xvfb root window; paint something first (for example with `xsetroot -solid red`) to see content.
@@ -154,7 +154,7 @@ Unit tests cover the message policy (`messages_from_packet`), the prerecorded en
 `tests/encode/ffmpeg.rs` is built only with `--features encode-ffmpeg`, which needs the libav development files, `libx264-dev`, `clang` and `pkg-config`. It encodes a synthetic BGRA sequence with the libx264 encoder, checks the message shape and the SPS profile, and decodes the result with the `ffmpeg` command line tool. When the `ffmpeg` binary is missing the decode checks print a skip note and pass; with `SCREENDOCK_REQUIRE_FFMPEG` set to any value they fail instead. CI sets it.
 
 ```text
-cargo test --features encode-ffmpeg
+cargo test -p screendockd --features encode-ffmpeg
 ```
 
 Status: this feature does not compile on hosts without the libav development files; CI is where it is built and tested.
@@ -175,7 +175,7 @@ The default sizes are `1280x720`, `900x720` and `640x360`. Environment variables
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `SCREENDOCKD` | `src/screendockd/target/release/screendockd` | The binary to run |
+| `SCREENDOCKD` | `src/target/release/screendockd` | The binary to run |
 | `COMPARE_DISPLAY` | `150` | Display number of the private Xvfb; the script refuses a number that is in use |
 | `COMPARE_SECONDS` | `6` | Seconds the daemon runs before the screenshot is taken |
 
@@ -235,7 +235,7 @@ X11 session:
 3. Open the PNG files and confirm they show the actual desktop at the full screen size.
 4. Run again with `capture.fps` set to a low value such as 5 and confirm the frames are paced.
 
-Wayland session (build with `cargo build --features capture-wayland`, with the PipeWire development packages installed):
+Wayland session (build with `cargo build -p screendockd --features capture-wayland`, with the PipeWire development packages installed):
 
 1. Confirm `echo $XDG_SESSION_TYPE` prints `wayland`.
 2. Run `screendockd capture --frames 5 --out-dir /tmp/cap` and accept the compositor's share dialog.

@@ -18,11 +18,11 @@ Status: the code is complete and tested against files, pipes and a virtual X11 d
 
 ```text
 git clone https://github.com/andremmfaria/cabletime-screendock-8in1.git
-cd cabletime-screendock-8in1/src/screendockd
-cargo build --release --features encode-ffmpeg
+cd cabletime-screendock-8in1/src
+cargo build --release -p screendockd --features encode-ffmpeg
 ```
 
-The binary is `target/release/screendockd`. Cargo features:
+The source tree is a cargo workspace rooted at `src/`, and the build directory is `src/target`. The binary is `src/target/release/screendockd`. Cargo features:
 
 | Feature | Adds | Extra build requirements |
 |---|---|---|
@@ -74,9 +74,9 @@ journalctl --user -u screendockd.service -f
 The unit runs `/usr/bin/screendockd run`, restarts it on failure, reloads the config with `ctl reload` and runs `vdisplay cleanup` when the daemon stops. For a build from source, install the binary and a unit that points at it:
 
 ```text
-install -Dm755 target/release/screendockd ~/.local/bin/screendockd
+install -Dm755 src/target/release/screendockd ~/.local/bin/screendockd
 mkdir -p ~/.config/systemd/user
-sed 's#/usr/bin/screendockd#%h/.local/bin/screendockd#' ../../deploy/screendockd.service > ~/.config/systemd/user/screendockd.service
+sed 's#/usr/bin/screendockd#%h/.local/bin/screendockd#' deploy/screendockd.service > ~/.config/systemd/user/screendockd.service
 systemctl --user daemon-reload
 systemctl --user enable --now screendockd.service
 ```

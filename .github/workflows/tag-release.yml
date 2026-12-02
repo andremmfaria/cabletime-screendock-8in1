@@ -1,7 +1,7 @@
 name: Tag Release
 
-# Fires on every push to main. The job below reads the crate's SemVer version out of
-# Cargo.toml and makes sure a `v<version>` tag exists pointing at the new tip - moving it
+# Fires on every push to main. The job below reads the workspace's SemVer version out of
+# src/Cargo.toml and makes sure a `v<version>` tag exists pointing at the new tip - moving it
 # forward if the version string hasn't changed since the tag was last set, or creating a
 # brand-new tag if the version itself changed. The `package` job then calls package.yml
 # directly, because a tag pushed with GITHUB_TOKEN does not trigger other workflows.
@@ -26,13 +26,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
-      - name: Read crate version from Cargo.toml
+      - name: Read workspace version from Cargo.toml
         id: version
         run: |
           # `cargo metadata` parses Cargo.toml properly (handles whitespace/quoting/ordering
           # variation) rather than assuming the version sits on a fixed line number.
           VERSION=$(cargo metadata --no-deps --format-version=1 \
-            --manifest-path src/screendockd/Cargo.toml | jq -r '.packages[0].version')
+            --manifest-path src/Cargo.toml \
+            | jq -r '.packages[] | select(.name == "screendockd") | .version')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 

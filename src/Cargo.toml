@@ -1,0 +1,35 @@
+# One workspace version lives in [workspace.package]; deploy/set-version.sh rewrites it together with
+# the version of every path entry below, so a bump is one command. The lock file is not committed.
+[workspace]
+resolver = "2"
+members = ["screendockd"]
+
+[workspace.package]
+version = "2.1.8"
+edition = "2021"
+license = "MIT"
+
+# Every external dependency is declared here once; members refer to it with `workspace = true`.
+# Entries for the workspace's own crates go in this table with a `path` and the workspace version.
+[workspace.dependencies]
+thiserror = "1"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+dirs = "5"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+serde_json = "1"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+x11rb = { version = "0.14", features = ["shm", "randr"] }
+rustix = { version = "1", features = ["fs"] }
+memmap2 = "0.9"
+png = "0.17"
+ashpd = { version = "0.14", default-features = false, features = ["screencast", "tokio"] }
+pipewire = "0.10"
+tokio = { version = "1", features = ["rt", "macros", "time"] }
+zbus = { version = "6", default-features = false, features = ["proxy", "tokio"] }
+ffmpeg-next = "9.1"
+signal-hook = "0.4"
+libc = "0.2"
+tempfile = "3"

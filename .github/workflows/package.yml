@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: src/screendockd
+        working-directory: src
     steps:
       - uses: actions/checkout@v4
 
@@ -40,10 +40,10 @@ jobs:
       - name: Cache cargo registry and build output
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src/screendockd
+          workspaces: src
 
       - name: Build release binary
-        run: cargo build --release --verbose --features encode-ffmpeg,capture-wayland
+        run: cargo build --release --verbose -p screendockd --features encode-ffmpeg,capture-wayland
 
       # cargo-deb and cargo-generate-rpm aren't part of the default toolchain; `cargo install`
       # builds them from source off crates.io using nothing but network access + GITHUB_TOKEN's
@@ -54,22 +54,23 @@ jobs:
           cargo install cargo-deb --locked
           cargo install cargo-generate-rpm --locked
 
-      # (1) .crate - the Cargo/crates.io package archive format. This deliberately stops at
-      # `cargo package` and never runs `cargo publish`: a real crates.io publish needs an API
-      # token secret nobody has configured yet, and this project isn't ready for a public
-      # crates.io release. See the "Follow-ups" note in the project's CI docs/summary.
-      - name: Build .crate package (cargo package, NOT cargo publish)
-        run: cargo package --allow-dirty
+      # (1) .crate - the Cargo/crates.io package archive format, one per workspace member. This
+      # deliberately stops at `cargo package` and never runs `cargo publish`: a real crates.io
+      # publish needs an API token secret nobody has configured yet, and this project isn't ready
+      # for a public crates.io release. The workspace form packages the members together, which
+      # keeps working once members depend on each other by path.
+      - name: Build .crate packages (cargo package, NOT cargo publish)
+        run: cargo package --workspace --allow-dirty
 
       # (2) .deb - built via cargo-deb using the [package.metadata.deb] section in Cargo.toml
       # (maintainer/section/depends/assets for the binary + udev rule + systemd user unit).
       - name: Build .deb package (cargo deb)
-        run: cargo deb --no-build
+        run: cargo deb -p screendockd --no-build
 
       # (3) .rpm - built via cargo-generate-rpm using the [package.metadata.generate-rpm]
       # section in Cargo.toml, mirroring the same asset layout as the .deb.
       - name: Build .rpm package (cargo generate-rpm)
-        run: cargo generate-rpm
+        run: cargo generate-rpm -p screendockd
 
       # Collect all three artifacts into one place so the release step below has simple,
       # predictable glob paths regardless of each tool's own output directory naming.
@@ -84,7 +85,7 @@ jobs:
       # Inspects both packages: payload files and modes, the PipeWire runtime dependency, the
       # unit lines, and a start of the packaged binary from an extracted root.
       - name: Check package contents
-        run: ../../deploy/check-packages.sh dist
+        run: ../deploy/check-packages.sh dist
 
       # softprops/action-gh-release in update mode: if tag-release.yml moved an existing tag
       # (version unchanged, new commit), this updates that tag's existing release in place
@@ -93,20 +94,20 @@ jobs:
       # just workflow-run build artifacts.
       - name: Read crate version
         id: version
-        run: echo "tag=v$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[0].version')" >> "$GITHUB_OUTPUT"
+        run: echo "tag=v$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[] | select(.name == "screendockd") | .version')" >> "$GITHUB_OUTPUT"
 
       - name: Upload packages as workflow artifacts
         uses: actions/upload-artifact@v4
         with:
           name: packages
-          path: src/screendockd/dist/*
+          path: src/dist/*
           if-no-files-found: error
 
       - name: Create or update GitHub Release with built assets
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          files: src/screendockd/dist/*
+          files: src/dist/*
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

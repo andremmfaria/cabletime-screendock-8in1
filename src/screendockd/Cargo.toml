@@ -1,9 +1,9 @@
 [package]
 name = "screendockd"
-version = "2.1.7"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
 description = "Independent, unofficial Linux userspace driver for the CABLETIME ScreenDock (CB09W, VID_1DE1&PID_F201). Not affiliated with or endorsed by CableTime."
-license = "MIT"
+license.workspace = true
 
 # Exposing both a lib and a bin target lets `tests/` (integration tests) exercise the crate's
 # modules directly, while `src/main.rs` stays a thin binary entry point.
@@ -17,58 +17,58 @@ path = "src/main.rs"
 
 [dependencies]
 # Typed error enums in discovery.rs and protocol/framing.rs derive via thiserror.
-thiserror = "1"
+thiserror = { workspace = true }
 # utils/config.rs (personal project convention): serde + toml for simple, idiomatic TOML deserialization - chosen over the
 # `config` crate because the layered-source/env-var-override machinery `config` offers is
 # redundant here, since this project hand-implements its own explicit 4-step resolution order
 # (env var -> XDG user config -> /etc system default -> repo-root dev path) rather than
 # delegating source precedence to a config-merging library.
-serde = { version = "1", features = ["derive"] }
-toml = "0.8"
+serde = { workspace = true }
+toml = { workspace = true }
 # utils/config.rs: resolves the XDG user config directory ($XDG_CONFIG_HOME, defaulting to
 # ~/.config) correctly and cross-platform-safely, rather than hand-rolling HOME-env-var string
 # concatenation.
-dirs = "5"
+dirs = { workspace = true }
 # utils/logging.rs (personal project convention): tracing + tracing-subscriber, chosen over
 # log + env_logger because this daemon is a concurrent multi-loop program (capture/encode/
 # heartbeat threads per the Architecture section) and tracing's spans let each loop's log lines
 # carry structured, span-scoped context (e.g. which loop/thread emitted a line) that plain `log`
 # has no equivalent for.
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
 # protocol/heartbeat.rs: builds the MI_00 JSON-RPC heartbeat message.
-serde_json = "1"
+serde_json = { workspace = true }
 # main.rs: application-boundary error type; library modules keep typed thiserror enums.
-anyhow = "1"
+anyhow = { workspace = true }
 # main.rs: CLI argument parsing (daemon and hardware validation subcommands).
-clap = { version = "4", features = ["derive"] }
+clap = { workspace = true }
 # adapters/capture/x11_shm.rs and adapters/display: pure-Rust X11 client with the MIT-SHM and
 # RandR extensions; needs no system libs.
-x11rb = { version = "0.14", features = ["shm", "randr"] }
+x11rb = { workspace = true }
 # Anonymous shared-memory segment (memfd) handed to the X server for XShm captures, and the
 # mapping used to read it.
-rustix = { version = "1", features = ["fs"] }
-memmap2 = "0.9"
+rustix = { workspace = true }
+memmap2 = { workspace = true }
 # `capture` subcommand: writes captured frames as PNG.
-png = "0.17"
+png = { workspace = true }
 # Wayland capture (feature `capture-wayland`): xdg-desktop-portal ScreenCast via ashpd, frames
 # consumed from PipeWire. Needs libpipewire-0.3 dev files at build time.
-ashpd = { version = "0.14", optional = true, default-features = false, features = ["screencast", "tokio"] }
-pipewire = { version = "0.10", optional = true }
-tokio = { version = "1", optional = true, features = ["rt", "macros", "time"] }
+ashpd = { workspace = true, optional = true }
+pipewire = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
 # adapters/display/mutter.rs: calls to org.gnome.Mutter.ScreenCast on the session bus. ashpd
 # already depends on zbus, so this adds no new crate to the build, only direct use of it.
-zbus = { version = "6", optional = true, default-features = false, features = ["proxy", "tokio"] }
+zbus = { workspace = true, optional = true }
 # H.264 encoding (feature `encode-ffmpeg`): libx264 through libavcodec. Needs libavcodec,
 # libavformat, libavutil, libswscale and libavdevice development files plus clang at build time.
-ffmpeg-next = { version = "9.1", optional = true }
+ffmpeg-next = { workspace = true, optional = true }
 # `run` subcommand: SIGINT/SIGTERM set the shutdown flag.
-signal-hook = "0.4"
+signal-hook = { workspace = true }
 
 # `bench` subcommand: process CPU time through getrusage; utils/host.rs: gethostname; the hidraw
 # transport polls its descriptor.
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
+libc = { workspace = true }
 
 [features]
 default = ["tools"]
@@ -82,7 +82,7 @@ capture-wayland = ["dep:ashpd", "dep:pipewire", "dep:tokio", "dep:zbus"]
 encode-ffmpeg = ["dep:ffmpeg-next"]
 
 [dev-dependencies]
-tempfile = "3"
+tempfile = { workspace = true }
 screendockd = { path = ".", default-features = false, features = ["testing"] }
 
 [[test]]

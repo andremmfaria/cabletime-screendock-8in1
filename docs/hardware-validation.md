@@ -14,7 +14,7 @@ Procedures covered: native write timing, heartbeat dependency isolation, the CPU
 ## Preparation
 
 1. Connect the dock's USB-C cable to the Linux host.
-2. Build: `cd src/screendockd && cargo build --release --features encode-ffmpeg`. The binary is `target/release/screendockd`. The `replay` and `isolate` commands are in the `tools` feature, which is on by default.
+2. Build: `cd src && cargo build --release -p screendockd --features encode-ffmpeg`. The binary is `src/target/release/screendockd`. The `replay` and `isolate` commands are in the `tools` feature, which is on by default.
 3. Set up permissions as described in [configuration.md](configuration.md#permissions) so no `sudo` is needed.
 4. Confirm discovery: `screendockd discover`. It prints the MI_00 and MI_01 nodes. Record both paths and the kernel version (`uname -r`).
 5. Generate a real, decodable stream for the dock. ffmpeg needs `-pix_fmt yuv420p` for the baseline profile:

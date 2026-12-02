@@ -41,7 +41,7 @@ Errors are the typed `EncodeError` enum: unavailable encoder, setup failure, bac
 Build requirements: the libav development files (`libavcodec-dev`, `libavformat-dev`, `libavutil-dev`, `libswscale-dev`, `libavdevice-dev`), `libx264-dev`, `clang` and `pkg-config` on Debian and Ubuntu.
 
 ```text
-cargo build --release --features encode-ffmpeg
+cargo build --release -p screendockd --features encode-ffmpeg
 ```
 
 Without the feature, the `ffmpeg` encoder is not part of the build and `create_encoder` returns `EncodeError::Unavailable`. Everything else builds and tests without libav. The packages built by CI are built with the feature.

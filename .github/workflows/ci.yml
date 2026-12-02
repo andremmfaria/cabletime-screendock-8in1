@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        # The crate lives at src/screendockd/, not the repo root - every cargo invocation below runs from there.
-        working-directory: src/screendockd
+        # The cargo workspace root is src/, not the repo root - every cargo invocation below runs from there.
+        working-directory: src
     steps:
       - uses: actions/checkout@v4
 
@@ -26,12 +26,12 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      # Caches ~/.cargo and target/ keyed on the lockfile/manifest, scoped to this crate's path
-      # so it doesn't collide with the packaging workflow's own cache.
+      # Caches ~/.cargo and the workspace target/ keyed on the lockfile/manifest, scoped to the
+      # workspace path so it doesn't collide with the packaging workflow's own cache.
       - name: Cache cargo registry and build output
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src/screendockd
+          workspaces: src
 
       # Xvfb backs the X11 capture integration tests (tests/capture/). Xorg with the dummy driver
       # and xrandr back the virtual monitor tests, which skip when the runner cannot start a
@@ -45,30 +45,30 @@ jobs:
       # Static checks of the system terminal files: launcher syntax and dry runs, the udev
       # rule syntax and systemd-analyze verify of the three units. No root or hardware needed.
       - name: Check the system terminal files
-        run: ../../deploy/check-deploy.sh
+        run: ../deploy/check-deploy.sh
 
       - name: Check formatting (cargo fmt)
-        run: cargo fmt --check
+        run: cargo fmt --all --check
 
       # Warnings are errors: fix a new clippy warning rather than loosening this check.
       - name: Lint (cargo clippy)
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Build (cargo build)
-        run: cargo build --verbose
+        run: cargo build --workspace --verbose
 
       # The core, ports, adapters and app layers must build without the tools feature.
       - name: Lint without default features
-        run: cargo clippy --all-targets --no-default-features -- -D warnings
+        run: cargo clippy -p screendockd --all-targets --no-default-features -- -D warnings
 
       - name: Build without default features
-        run: cargo build --no-default-features
+        run: cargo build -p screendockd --no-default-features
 
       # The testing feature is enabled only through the dev-dependency, so a shipped build
       # must not list it.
       - name: Check the shipped feature graph
         run: |
-          if cargo tree -e normal,features -f '{p} {f}' | grep -q testing; then
+          if cargo tree -p screendockd -e normal,features -f '{p} {f}' | grep -q testing; then
             echo "the testing feature is enabled in a normal build"
             exit 1
           fi
@@ -76,7 +76,7 @@ jobs:
       # SCREENDOCK_REQUIRE_XVFB turns "Xvfb missing or unusable" from a skip into a failure, so
       # the X11 capture tests cannot silently stop running in CI.
       - name: Test (cargo test)
-        run: cargo test --verbose
+        run: cargo test --workspace --verbose
         env:
           SCREENDOCK_REQUIRE_XVFB: "1"
 
@@ -86,7 +86,7 @@ jobs:
         run: sudo apt-get install -y libpipewire-0.3-dev libspa-0.2-dev clang pkg-config
 
       - name: Lint with capture-wayland feature
-        run: cargo clippy --all-targets --features capture-wayland -- -D warnings
+        run: cargo clippy -p screendockd --all-targets --features capture-wayland -- -D warnings
 
       # The Mutter tests start a headless GNOME Shell with its own session bus, PipeWire and
       # WirePlumber. They skip when the shell cannot run on the runner, so REQUIRE_MUTTER stays
@@ -97,7 +97,7 @@ jobs:
           gstreamer1.0-tools gstreamer1.0-pipewire pipewire-bin
 
       - name: Test with capture-wayland feature
-        run: cargo test --features capture-wayland --verbose
+        run: cargo test --workspace --features screendockd/capture-wayland --verbose
         env:
           SCREENDOCK_REQUIRE_XVFB: "1"
 
@@ -107,7 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: src/screendockd
+        working-directory: src
     steps:
       - uses: actions/checkout@v4
 
@@ -119,7 +119,7 @@ jobs:
       - name: Cache cargo registry and build output
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src/screendockd
+          workspaces: src
           key: encode-ffmpeg
 
       - name: Install libav development packages
@@ -130,14 +130,14 @@ jobs:
           xserver-xorg-video-dummy x11-xserver-utils
 
       - name: Lint with encode-ffmpeg feature
-        run: cargo clippy --all-targets --features encode-ffmpeg -- -D warnings
+        run: cargo clippy -p screendockd --all-targets --features encode-ffmpeg -- -D warnings
 
       - name: Lint with encode-ffmpeg and capture-wayland features
-        run: cargo clippy --all-targets --features encode-ffmpeg,capture-wayland -- -D warnings
+        run: cargo clippy -p screendockd --all-targets --features encode-ffmpeg,capture-wayland -- -D warnings
 
       # SCREENDOCK_REQUIRE_FFMPEG makes a missing ffmpeg binary a failure instead of a skip.
       - name: Test with encode-ffmpeg feature
-        run: cargo test --features encode-ffmpeg --verbose
+        run: cargo test --workspace --features screendockd/encode-ffmpeg --verbose
         env:
           SCREENDOCK_REQUIRE_XVFB: "1"
           SCREENDOCK_REQUIRE_FFMPEG: "1"

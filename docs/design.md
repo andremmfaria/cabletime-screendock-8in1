@@ -30,12 +30,13 @@ Not covered:
 
 The architecture is described in [architecture.md](architecture.md): one process, a video loop (capture, encode, frame, write) on the calling thread, a dock session on MI_00 (heartbeat, reader and controller threads), and a supervisor thread that owns the live settings and serves the control socket. The crate is layered `utils`, `protocol`, `ports`, `core`, `adapters`, `app`, `cli`, with `tools` and `testing` as satellites. The import rules of each layer are in the layering table of that page.
 
-Everything lives in one crate, `src/screendockd`, with a library and a thin binary. The repository layout:
+Everything lives in one crate, `src/screendockd`, with a library and a thin binary, in the cargo workspace rooted at `src/Cargo.toml`. The repository layout:
 
 ```text
 config/screendock_cfg.toml   default config, also packaged to /etc/screendockd/
-deploy/                      udev rule, systemd user unit, package check, size comparison script
+deploy/                      udev rule, systemd user unit, package check, size comparison script, version script
 docs/                        project pages and research/
+src/Cargo.toml              the workspace root: version and shared dependency versions
 src/screendockd/             the crate (src/, tests/)
 .github/workflows/           CI, tag release, packaging
 ```

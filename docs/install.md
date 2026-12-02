@@ -4,7 +4,7 @@ This page covers installing, permissions, the system terminal on the dock, the s
 
 ## Packages
 
-CI builds a `.deb`, an `.rpm` and a `.crate` for each version and attaches them to the matching `v<version>` release. The `.deb` and `.rpm` ship:
+CI builds a `.deb`, an `.rpm` and a `.crate` for each workspace member for each version and attaches them to the matching `v<version>` release. The `.deb` and `.rpm` ship:
 
 | Path | Content |
 |---|---|
@@ -99,7 +99,7 @@ systemctl --user restart screendockd.service
 To run a build from source as a service, install the binary to `~/.local/bin` and a unit whose `ExecStart` points at it:
 
 ```text
-install -Dm755 src/screendockd/target/release/screendockd ~/.local/bin/screendockd
+install -Dm755 src/target/release/screendockd ~/.local/bin/screendockd
 mkdir -p ~/.config/systemd/user
 sed 's#/usr/bin/screendockd#%h/.local/bin/screendockd#' deploy/screendockd.service > ~/.config/systemd/user/screendockd.service
 systemctl --user daemon-reload
