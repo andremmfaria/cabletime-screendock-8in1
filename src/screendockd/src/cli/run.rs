@@ -11,7 +11,7 @@ use signal_hook::consts::SIGHUP;
 use signal_hook::iterator::Signals;
 
 use crate::adapters::capture::source::CaptureSource;
-use crate::adapters::capture::{create_backend, create_backend_at};
+use crate::adapters::capture::{create_backend, create_backend_at, WatchedSource};
 use crate::adapters::control::{socket_path, ControlServer};
 use crate::adapters::display::SystemDisplayProvider;
 use crate::adapters::encode::create_encoder;
@@ -113,12 +113,11 @@ pub(super) fn run(args: RunArgs, config: &Config, config_path: Option<&PathBuf>)
         config.virtual_display.edid,
         (geometry.width().0 as u16, geometry.height().0 as u16),
     );
-    pipeline.set_events(commands.clone());
     let services = Services::start(
         config,
         live,
         reload_source(config_path.cloned()),
-        (commands, inbox),
+        (commands.clone(), inbox),
         Box::new(MonitorPipeline::new(
             EncoderPipeline::new(std::sync::Arc::clone(&pipeline)),
             monitors,
@@ -138,7 +137,7 @@ pub(super) fn run(args: RunArgs, config: &Config, config_path: Option<&PathBuf>)
         max_consecutive_errors: DEFAULT_MAX_CONSECUTIVE_ERRORS,
         pipeline,
     };
-    let mut source = CaptureSource::new(capture);
+    let mut source = WatchedSource::new(CaptureSource::new(capture), area, Some(commands.clone()));
     let result = dock::run(
         mi00_handle,
         mi01_handle,

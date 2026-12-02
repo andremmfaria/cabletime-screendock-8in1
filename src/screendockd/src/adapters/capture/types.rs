@@ -1,8 +1,9 @@
-//! Types of the capture adapters: session detection and backend selection values and the
-//! X11 backend.
+//! Types of the capture adapters: session detection and backend selection values, the X11
+//! backend and the stream size watch.
 
 #[cfg(feature = "capture-wayland")]
 use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::mpsc::Sender;
 #[cfg(feature = "capture-wayland")]
 use std::sync::mpsc::{Receiver, SyncSender};
 #[cfg(feature = "capture-wayland")]
@@ -20,6 +21,8 @@ use x11rb::rust_connection::RustConnection;
 
 #[cfg(feature = "capture-wayland")]
 use crate::ports::capture::{CaptureError, Frame};
+use crate::ports::command::Command;
+use crate::ports::frame_source::{CaptureArea, FrameSource};
 
 /// Kind of graphical session the daemon runs in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,4 +112,34 @@ pub(super) struct StreamState {
     pub(super) mainloop: pw::main_loop::MainLoopRc,
     pub(super) interval_us: Arc<AtomicU64>,
     pub(super) last_sent: Option<Instant>,
+}
+
+/// Frames in a row at another size before a stream counts as renegotiated.
+pub(super) const STREAM_MISMATCH_FRAMES: u32 = 5;
+
+/// How long after a retarget the frames still at the old size are ignored, because the
+/// stream has not renegotiated yet.
+pub(super) const STREAM_SETTLE: Duration = Duration::from_secs(1);
+
+/// The count of frames whose size differs from the one asked of the stream.
+#[derive(Debug)]
+pub(super) struct StreamWatch {
+    /// The capture area the counts belong to.
+    pub(super) area: CaptureArea,
+    /// When that area became the one in use.
+    pub(super) since: Instant,
+    /// Frames in a row at a size other than the area's.
+    pub(super) mismatched: u32,
+    /// The size already reported, so one renegotiation is reported once.
+    pub(super) reported: Option<(u32, u32)>,
+    pub(super) settle: Duration,
+}
+
+/// A frame source that reports a captured stream which changes its size. The frames and
+/// retargets pass through to the wrapped source untouched.
+pub struct WatchedSource<S: FrameSource> {
+    pub(super) inner: S,
+    pub(super) watch: StreamWatch,
+    /// Where a changed stream size is reported; `None` follows nothing.
+    pub(super) events: Option<Sender<Command>>,
 }

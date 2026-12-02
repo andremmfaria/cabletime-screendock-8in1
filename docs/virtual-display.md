@@ -129,7 +129,7 @@ On sway the watcher subscribes to `output` events on the sway IPC socket and rea
 
 ### Wayland streams (Mutter and portal)
 
-For a monitor captured through a PipeWire stream the daemon compares the size of the arriving frames with the size it asked for. Frames that keep another size for 5 frames, more than 1 second after the daemon last changed the capture area, count as a renegotiation and are applied like a resize from outside. Frames still at the old size right after the daemon's own change are ignored. Limits: headless GNOME Shell has one virtual monitor with one mode and no runtime resize, and a Mutter stream delivers frames only when the shell repaints, so a size change is seen only once frames arrive. This path is covered by unit tests of the frame size tracking; a live stream renegotiation is requires validation on a real GNOME session.
+For a monitor captured through a PipeWire stream the daemon compares the size of the arriving frames with the size it asked for. Frames that keep another size for 5 frames, more than 1 second after the capture was last retargeted successfully, count as a renegotiation and are applied like a resize from outside. Frames still at the old size right after the daemon's own change are ignored. Limits: headless GNOME Shell has one virtual monitor with one mode and no runtime resize, and a Mutter stream delivers frames only when the shell repaints, so a size change is seen only once frames arrive. This path is covered by unit tests of `WatchedSource`, the wrapper around the frame source that does the comparing; a live stream renegotiation is requires validation on a real GNOME session.
 
 ## Commands
 

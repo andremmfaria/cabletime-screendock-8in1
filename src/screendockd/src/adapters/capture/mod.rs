@@ -8,10 +8,11 @@
 
 pub mod source;
 pub mod types;
+pub mod watch;
 pub mod wayland_portal;
 pub mod x11_shm;
 
-pub use self::types::{BackendKind, SessionType};
+pub use self::types::{BackendKind, SessionType, WatchedSource};
 use crate::ports::capture::{CaptureArea, CaptureBackend, CaptureError};
 use crate::utils::config::{CaptureBackendChoice, CaptureConfig, DisplayConfig};
 
