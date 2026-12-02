@@ -2,7 +2,7 @@
 name = "screendock-testkit"
 version.workspace = true
 edition.workspace = true
-description = "Test support for the unofficial ScreenDock driver crates: a simulated dock and display helpers. Not part of any shipped package."
+description = "Test support for the unofficial ScreenDock driver crates: a simulated dock, a binary locator and display helpers. Not part of any shipped package."
 license.workspace = true
 publish = false
 

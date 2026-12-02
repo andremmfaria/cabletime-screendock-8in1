@@ -76,7 +76,7 @@ Capturing the output's frames through `xdg-desktop-portal-wlr` without a prompt 
 
 `wayland_backend` selects the mechanism. With `auto` the order is Mutter on GNOME when `org.gnome.Mutter.ScreenCast` has an owner on the session bus, a headless output on sway when `$SWAYSOCK` is reachable, the portal where its `AvailableSourceTypes` includes the virtual bit, and otherwise mirror with the reason. `mutter`, `portal` and `wlroots` force one mechanism. The provider asks the bus for the Mutter service and the portal for its source types once per facts query, each within 3 seconds, and treats an answer that does not come as absent. `vdisplay probe` prints the mechanism extend mode would use.
 
-Starting in extend mode on GNOME creates the Mutter monitor first and then attaches the capture to its node, so no portal prompt appears. `ctl set mode extend` and `ctl set mode mirror` switch at run time through the same transaction as on X11: extend creates the monitor and retargets the capture to the node, mirror removes the monitor and retargets the capture to the whole desktop, which opens the portal session. On a desktop without a portal that last step fails and the change is rolled back.
+Starting in extend mode on GNOME creates the Mutter monitor first and then attaches the capture to its node, so no portal prompt appears. `screendockctl set mode extend` and `screendockctl set mode mirror` switch at run time through the same transaction as on X11: extend creates the monitor and retargets the capture to the node, mirror removes the monitor and retargets the capture to the whole desktop, which opens the portal session. On a desktop without a portal that last step fails and the change is rolled back.
 
 ## Placement
 
@@ -95,7 +95,7 @@ A failed step during creation undoes the steps before it and removes the file.
 
 ## Switching modes while the daemon runs
 
-`ctl set mode extend` and `ctl set mode mirror` switch between a virtual monitor and the whole desktop without restarting the daemon, and `ctl reload` applies a changed `[virtual_display]` section the same way. The switch goes through the change transaction of [control.md](control.md): prepare checks that the desktop can host a monitor and encodes a test frame, commit creates or removes the monitor, retargets capture and rebuilds the encoder with a fresh keyframe, verify watches the session. A failed step is rolled back, which removes a monitor that was just created. Without a handshake (`--no-handshake`) a switch that keeps the picture size needs no dock cycle.
+`screendockctl set mode extend` and `screendockctl set mode mirror` switch between a virtual monitor and the whole desktop without restarting the daemon, and `screendockctl reload` applies a changed `[virtual_display]` section the same way. The switch goes through the change transaction of [control.md](control.md): prepare checks that the desktop can host a monitor and encodes a test frame, commit creates or removes the monitor, retargets capture and rebuilds the encoder with a fresh keyframe, verify watches the session. A failed step is rolled back, which removes a monitor that was just created. Without a handshake (`--no-handshake`) a switch that keeps the picture size needs no dock cycle.
 
 | Change | Effect |
 |---|---|
@@ -111,21 +111,21 @@ On exit (SIGINT, SIGTERM or a normal end) the monitor is removed and the screen 
 
 ## Following changes made outside the daemon
 
-In extend mode the monitor's real rectangle is the source of truth. Changing the monitor's mode, size, rotation or position in the desktop's display settings, or with `xrandr`, leads the daemon to the same path as `ctl set`. A watcher thread holds its own connection to the X server, asks for RandR layout events and reads the monitor's rectangle once the layout has been quiet for 150 ms. It also looks every 500 ms, because a server need not send an event when only a monitor object changes. A rectangle that differs from the one the daemon expects is reported once:
+In extend mode the monitor's real rectangle is the source of truth. Changing the monitor's mode, size, rotation or position in the desktop's display settings, or with `xrandr`, leads the daemon to the same path as `screendockctl set`. A watcher thread holds its own connection to the X server, asks for RandR layout events and reads the monitor's rectangle once the layout has been quiet for 150 ms. It also looks every 500 ms, because a server need not send an event when only a monitor object changes. A rectangle that differs from the one the daemon expects is reported once:
 
 | What changed | What the daemon does |
 |---|---|
-| width or height (a rotation swaps them and sets the orientation) | the same change as `ctl set resolution`: the encoder is rebuilt with a new keyframe, capture follows the new rectangle and the dock cycle runs |
+| width or height (a rotation swaps them and sets the orientation) | the same change as `screendockctl set resolution`: the encoder is rebuilt with a new keyframe, capture follows the new rectangle and the dock cycle runs |
 | position | `placement` becomes `at` with the new `x` and `y`, and capture follows without a dock cycle |
-| the monitor is gone | the mode becomes `mirror`, logged and shown by `ctl get mode` |
+| the monitor is gone | the mode becomes `mirror`, logged and shown by `screendockctl get mode` |
 
-The monitor is watched through its bare RandR monitor (by name) or through the CRTC of its output. The daemon announces its own changes before it makes them, so a resize made by `ctl set resolution`, a reload or a rollback is not reported back and causes exactly one dock cycle. A monitor that is missing is read a second time before it counts as removed, because resizing a bare monitor removes it for an instant. A size the settings reject, such as an odd width, is not followed: the monitor is put back to the daemon's own size.
+The monitor is watched through its bare RandR monitor (by name) or through the CRTC of its output. The daemon announces its own changes before it makes them, so a resize made by `screendockctl set resolution`, a reload or a rollback is not reported back and causes exactly one dock cycle. A monitor that is missing is read a second time before it counts as removed, because resizing a bare monitor removes it for an instant. A size the settings reject, such as an odd width, is not followed: the monitor is put back to the daemon's own size.
 
 With `follow_system_changes = false` the difference is logged and the daemon keeps its own size and position. The key is live. In mirror mode there is no monitor to follow. Whether a desktop's display settings list a bare monitor is up to the desktop; `xrandr` always works.
 
 ### sway
 
-On sway the watcher subscribes to `output` events on the sway IPC socket and reads the output list when the layout has been quiet. `swaymsg output <name> mode <W>x<H>` on the daemon's headless output gives one dock cycle with a rebuilt encoder and a keyframe, `output <name> pos <x> <y>` retargets capture without a cycle, and `output <name> unplug` reverts to mirror. The daemon announces its own mode and position changes first, so `ctl set resolution` causes one cycle. sway lays outputs out itself, so a mode change can also move the output; the daemon then follows the move too and `placement` becomes `at`.
+On sway the watcher subscribes to `output` events on the sway IPC socket and reads the output list when the layout has been quiet. `swaymsg output <name> mode <W>x<H>` on the daemon's headless output gives one dock cycle with a rebuilt encoder and a keyframe, `output <name> pos <x> <y>` retargets capture without a cycle, and `output <name> unplug` reverts to mirror. The daemon announces its own mode and position changes first, so `screendockctl set resolution` causes one cycle. sway lays outputs out itself, so a mode change can also move the output; the daemon then follows the move too and `placement` becomes `at`.
 
 ### Wayland streams (Mutter and portal)
 
@@ -140,4 +140,4 @@ For a monitor captured through a PipeWire stream the daemon compares the size of
 
 `probe` needs a graphical session and prints a connection error without one. `cleanup` does nothing when the X server is gone.
 
-The systemd user unit runs `screendockd vdisplay cleanup` as `ExecStopPost`, which covers a daemon that was killed, and `ctl reload` as `ExecReload`. A new daemon also undoes a leftover monitor before it makes its own.
+The systemd user unit runs `screendockd vdisplay cleanup` as `ExecStopPost`, which covers a daemon that was killed, and `screendockctl reload` as `ExecReload`. A new daemon also undoes a leftover monitor before it makes its own.

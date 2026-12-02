@@ -8,10 +8,10 @@
 //! - `capture`: grab N frames from the desktop and write them as PNG files.
 //! - `run`: the daemon, heartbeat plus capture, encode and write to the dock.
 //! - `bench`: capture plus encode CPU measurement, no dock needed.
-//! - `ctl`: read the settings of a running daemon through its control socket.
 //!
 //! `docs/hardware-validation.md` describes how `replay`, `isolate` and `run` are used on the
-//! dock; `docs/daemon.md` describes the daemon itself.
+//! dock; `docs/daemon.md` describes the daemon itself. The control client is the separate
+//! `screendockctl` binary.
 //!
 //! This is the application boundary: it uses `anyhow` with context, while the library modules return typed
 //! errors. Any failure here exits nonzero.
@@ -20,7 +20,6 @@ mod args;
 #[cfg(feature = "tools")]
 mod bench;
 mod capture;
-mod ctl;
 mod discover;
 #[cfg(feature = "tools")]
 mod isolate;
@@ -42,7 +41,7 @@ use screendock_link::utils::logging::init_logging;
 use self::types::{Cli, Command, EXIT_DOCK_BUSY};
 
 /// Parses the command line, initializes logging and runs the chosen subcommand. The exit code is
-/// 0 unless the subcommand reports another one; an error exits with 1, except a dock that another
+/// 0; an error exits with 1, except a dock that another
 /// process holds, which exits with [`EXIT_DOCK_BUSY`] so a service manager does not restart it.
 pub fn run() -> Result<ExitCode> {
     match dispatch() {
@@ -81,7 +80,6 @@ fn dispatch() -> Result<ExitCode> {
         Command::Run(args) => done(run::run(args, &config, cli.config.as_ref())),
         #[cfg(feature = "tools")]
         Command::Bench(args) => done(bench::run(args, &config)),
-        Command::Ctl(args) => ctl::run(args, &config),
         Command::Vdisplay(args) => done(vdisplay::run(args, &config)),
     }
 }

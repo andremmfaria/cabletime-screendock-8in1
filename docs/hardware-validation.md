@@ -150,12 +150,12 @@ Status: requires on-device validation. The header width and height are the confi
 
 ## Live size changes
 
-Goal: confirm that `screendockd ctl set resolution` changes the picture size of a running daemon through the dock cycle, and that the panel shows each new size. Needs the dock, permissions set up, a running `screendockd run` and a build with `--features encode-ffmpeg`.
+Goal: confirm that `screendockctl set resolution` changes the picture size of a running daemon through the dock cycle, and that the panel shows each new size. Needs the dock, permissions set up, a running `screendockd run` and a build with `--features encode-ffmpeg`.
 
 Procedure:
 
 1. Start `RUST_LOG=info screendockd run` against the screen to mirror and wait until the log prints `session armed, video allowed`.
-2. Run `screendockd ctl set resolution 900x720`, then `screendockd ctl set resolution 640x360`, then `screendockd ctl set resolution 1280x720`, waiting for each command to print its answer before the next.
+2. Run `screendockctl set resolution 900x720`, then `screendockctl set resolution 640x360`, then `screendockctl set resolution 1280x720`, waiting for each command to print its answer before the next.
 3. Watch the panel during each change and write down the size you see, whether the picture fills the panel, is cropped, letterboxed or stretched, whether the Connecting screen appears, and how long the panel is blank.
 4. Stop the daemon with SIGINT and read the summary line.
 
@@ -187,11 +187,11 @@ Status: requires on-device validation of the picture size at each change.
 
 ## Dock EDID cache
 
-Goal: confirm that a cold start caches the dock's EDID and that `ctl status` reports it. Needs the dock freshly replugged (a dock that holds a session sends no EDID) and a running `screendockd run`.
+Goal: confirm that a cold start caches the dock's EDID and that `screendockctl status` reports it. Needs the dock freshly replugged (a dock that holds a session sends no EDID) and a running `screendockd run`.
 
 1. Remove the cache file if present: `rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/screendockd/dock-edid.bin"`.
 2. Replug the dock and start `screendockd run`.
-3. Run `screendockd ctl status` and read `edid-source`, `edid-name`, `edid-native` and `edid-modes`; run `ctl get edid-modes`.
+3. Run `screendockctl status` and read `edid-source`, `edid-name`, `edid-native` and `edid-modes`; run `screendockctl get edid-modes`.
 4. Check that the cache file exists with mode 0600, and compare it with `tests/fixtures/dock_edid.bin` using `cmp` (the fixture holds all 258 bytes the dock sent when it was captured).
 5. Stop the daemon, start it again without replugging and read the same keys before the dock answers anything: the source is `cache` until a dock EDID arrives, and stays `cache` when the dock holds its session and sends none.
 
@@ -227,7 +227,7 @@ Monitors made by `X11RandrDisplay` on this server, each captured with exact pixe
 | Resize in both tiers | the listed geometry changes and the screen grows |
 | Leaked monitor, then recovery | removed, screen size restored, state file deleted |
 
-Run time switching with the daemon on this server (file nodes, no handshake): `ctl set mode extend` creates a tier 1 monitor `DUMMY1` at +1280+0, `mode mirror` removes it, SIGTERM restores the listing, and after SIGKILL `vdisplay cleanup` restores it.
+Run time switching with the daemon on this server (file nodes, no handshake): `screendockctl set mode extend` creates a tier 1 monitor `DUMMY1` at +1280+0, `mode mirror` removes it, SIGTERM restores the listing, and after SIGKILL `vdisplay cleanup` restores it.
 
 Whether a desktop environment's display settings list a bare tier 2 monitor, and whether a compositor paints it, requires validation on a real session.
 
@@ -290,8 +290,8 @@ GNOME on Wayland checklist for a machine with a real GPU session. Record the mac
 3. With `wayland_backend = "mutter"`, check the interface version with `gdbus introspect`, that extend mode starts, that the dock shows the monitor at the configured size, whether the monitor appears in Settings, Displays, and where Mutter places it.
 4. With `wayland_backend = "portal"`, record the prompt, whether the restore token avoids it on the second start, the stream size, and whether the monitor appears in Settings, Displays.
 5. Drag a window onto the monitor and check the picture, the frame rate and the CPU use against the figure in [encoding.md](encoding.md).
-6. Change the size from Settings if the monitor is listed, else with `ctl set resolution`, and record whether the stream renegotiates and whether the dock cycle runs once.
-7. Toggle `ctl set mode mirror` and `extend`, and the config file plus `ctl reload`.
+6. Change the size from Settings if the monitor is listed, else with `screendockctl set resolution`, and record whether the stream renegotiates and whether the dock cycle runs once.
+7. Toggle `screendockctl set mode mirror` and `extend`, and the config file plus `screendockctl reload`.
 8. Kill the daemon with SIGKILL and check that no monitor remains; lock the screen, suspend and resume.
 9. Force a failure (stop the portal, or deny a prompt) and check the fallback to mirror with a logged reason.
 

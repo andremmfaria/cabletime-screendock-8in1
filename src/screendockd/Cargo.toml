@@ -99,6 +99,8 @@ section = "utils"
 priority = "optional"
 assets = [
     ["target/release/screendockd", "usr/bin/screendockd", "755"],
+    # The control client ships in the daemon package; the units call it for ExecReload.
+    ["target/release/screendockctl", "usr/bin/screendockctl", "755"],
     ["../../deploy/99-screendock.rules", "lib/udev/rules.d/99-screendock.rules", "644"],
     ["../../deploy/screendockd.service", "usr/lib/systemd/user/screendockd.service", "644"],
     # System terminal: units, udev activation rule, X server config and the two launchers.
@@ -146,6 +148,7 @@ pre_uninstall_script = "../../deploy/rpm/pre-uninstall.sh"
 post_uninstall_script = "../../deploy/rpm/post-uninstall.sh"
 assets = [
     { source = "target/release/screendockd", dest = "/usr/bin/screendockd", mode = "755" },
+    { source = "target/release/screendockctl", dest = "/usr/bin/screendockctl", mode = "755" },
     { source = "../../deploy/99-screendock.rules", dest = "/usr/lib/udev/rules.d/99-screendock.rules", mode = "644" },
     { source = "../../deploy/screendockd.service", dest = "/usr/lib/systemd/user/screendockd.service", mode = "644" },
     { source = "../../deploy/screendock-xorg.service", dest = "/usr/lib/systemd/system/screendock-xorg.service", mode = "644" },

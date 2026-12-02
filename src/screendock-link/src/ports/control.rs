@@ -1,5 +1,5 @@
 //! Control port: the call the control server hands to its sink, and the client interface
-//! `screendockd ctl` uses.
+//! `screendockctl` uses.
 
 pub use super::types::{ControlCall, ControlClient, ControlError, ControlSink};
 

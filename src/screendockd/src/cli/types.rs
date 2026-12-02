@@ -45,8 +45,6 @@ pub(super) enum Command {
     /// Measure CPU time of capture plus encode over a fixed duration (no dock needed).
     #[cfg(feature = "tools")]
     Bench(BenchArgs),
-    /// Talk to a running daemon through its control socket.
-    Ctl(CtlArgs),
     /// Inspect the desktop for virtual monitors and undo what a killed daemon left behind.
     Vdisplay(VdisplayArgs),
 }
@@ -64,37 +62,6 @@ pub(super) enum VdisplayAction {
     /// Undo the display changes of a daemon that did not exit cleanly. Does nothing when
     /// there are none, or when the X server is gone.
     Cleanup,
-}
-
-#[derive(Debug, Args)]
-pub(super) struct CtlArgs {
-    /// Control socket path, overriding `control.socket` and the default under
-    /// `$XDG_RUNTIME_DIR`.
-    #[arg(long, value_name = "PATH")]
-    pub(super) socket: Option<PathBuf>,
-    #[command(subcommand)]
-    pub(super) action: CtlAction,
-}
-
-#[derive(Debug, Subcommand)]
-pub(super) enum CtlAction {
-    /// Print the daemon's state and every setting.
-    Status,
-    /// Print one setting, or all of them.
-    Get {
-        /// Setting name, for example `bitrate`. Without it every setting is printed.
-        key: Option<String>,
-    },
-    /// Change one setting of the running daemon.
-    Set {
-        /// Setting name, for example `bitrate`.
-        key: String,
-        /// New value, for example `2000` or `1600x900`.
-        #[arg(allow_hyphen_values = true)]
-        value: String,
-    },
-    /// Make the daemon re-read its config file and apply the differences.
-    Reload,
 }
 
 #[derive(Debug, Args)]
@@ -265,15 +232,6 @@ pub(super) struct Services {
     pub(super) sighup: Option<JoinHandle<()>>,
     pub(super) supervisor: Option<JoinHandle<()>>,
 }
-
-/// Exit code for a daemon that rejected a valid request.
-pub(super) const EXIT_REJECTED: u8 = 2;
-
-/// Exit code for no daemon on the socket.
-pub(super) const EXIT_UNREACHABLE: u8 = 3;
-
-/// Exit code for an invalid request.
-pub(super) const EXIT_INVALID: u8 = 4;
 
 /// Exit status when another process holds the dock's lock (`EX_UNAVAILABLE` of sysexits.h). Both
 /// shipped systemd units list it in `RestartPreventExitStatus=`, so a refused daemon is not

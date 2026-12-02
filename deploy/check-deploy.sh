@@ -27,8 +27,10 @@ if [ -z "$root" ]; then
     cp "$here"/screendock-xorg.service "$here"/screendock-terminal.service "$here"/screendockd-system.service \
         "$root/usr/lib/systemd/system/"
     cp "$here"/libexec/* "$root/usr/libexec/screendockd/"
-    printf '#!/bin/sh\n' >"$root/usr/bin/screendockd"
-    chmod 755 "$root/usr/bin/screendockd"
+    for binary in screendockd screendockctl; do
+        printf '#!/bin/sh\n' >"$root/usr/bin/$binary"
+        chmod 755 "$root/usr/bin/$binary"
+    done
     cp "$here"/98-screendock-system.rules "$here"/99-screendock.rules "$root/lib/udev/rules.d/"
 fi
 

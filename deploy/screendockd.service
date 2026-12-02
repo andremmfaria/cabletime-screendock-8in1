@@ -12,7 +12,7 @@ After=graphical-session.target
 
 [Service]
 ExecStart=/usr/bin/screendockd run
-ExecReload=/usr/bin/screendockd ctl reload
+ExecReload=/usr/bin/screendockctl reload
 ExecStopPost=/usr/bin/screendockd vdisplay cleanup
 Restart=on-failure
 RestartSec=2

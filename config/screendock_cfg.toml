@@ -72,7 +72,7 @@ edid = "dock"
 restore_on_exit = true
 
 [control]
-# Serve the control socket used by `screendockd ctl`.
+# Serve the control socket used by `screendockctl`.
 enabled = true
 # Socket path. Empty uses $XDG_RUNTIME_DIR/screendockd/control.sock.
 socket = ""

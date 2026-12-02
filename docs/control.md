@@ -1,10 +1,10 @@
 # Control
 
-A running `screendockd run` serves a control socket. `screendockd ctl` is the client; any program that speaks the line format below can use the socket as well.
+A running `screendockd run` serves a control socket. `screendockctl` is the client, installed with the `screendockd` package; any program that speaks the line format below can use the socket as well.
 
 ## Socket
 
-The socket path is `control.socket` from the config, or `$XDG_RUNTIME_DIR/screendockd/control.sock` when that is empty. `--socket PATH` on `ctl` overrides both. With `control.enabled = false`, or when neither a configured path nor `$XDG_RUNTIME_DIR` exists, the daemon serves no socket.
+The socket path is `control.socket` from the config, or `$XDG_RUNTIME_DIR/screendockd/control.sock` when that is empty. `--socket PATH` on `screendockctl` overrides both. With `control.enabled = false`, or when neither a configured path nor `$XDG_RUNTIME_DIR` exists, the daemon serves no socket.
 
 - The daemon creates a missing parent directory with mode 0700 and gives the socket mode 0600, so only the owning user can connect.
 - A socket file left by a daemon that is gone is replaced at startup. A socket that still answers makes startup fail with an error, and a path that exists and is not a socket is never removed.
@@ -37,18 +37,22 @@ Request text from clients is never used as a path or format string. Names echoed
 ## Commands
 
 ```text
-screendockd [--config PATH] ctl [--socket PATH] status
-screendockd [--config PATH] ctl [--socket PATH] get [KEY]
-screendockd [--config PATH] ctl [--socket PATH] set KEY VALUE
-screendockd [--config PATH] ctl [--socket PATH] reload
+screendockctl [--config PATH] [--socket PATH] status
+screendockctl [--config PATH] [--socket PATH] get [KEY]
+screendockctl [--config PATH] [--socket PATH] set KEY VALUE
+screendockctl [--config PATH] [--socket PATH] reload
 ```
+
+`screendockctl` reads only the `[control]` section of the config file, found in the same order as the daemon's (see [configuration.md](configuration.md#config-file)), so a broken `[daemon]` or `[device]` section does not stop it. When no config file exists and `--socket` is not given, it uses the default socket under `$XDG_RUNTIME_DIR`. A file that exists but cannot be read or parsed, and an explicit `--config` that cannot be read, are errors with exit code 1.
+
+`screendockd` has no `ctl` subcommand: `screendockd ctl` fails in the argument parser with `unrecognized subcommand` and exit code 2, the same number `screendockctl` uses for a rejected request, so a script cannot tell the two apart by status.
 
 `status` prints `name: value` lines: every setting plus `version`, `pid`, `changes_applied` and `state`, which is `running` or `degraded`, with `degraded_reason` when degraded. `get` without a key prints every setting in the same form; `get KEY` prints only the value. `set` and `reload` print `applied (CLASS): NAMES` with the settings that changed, or `applied (CLASS): nothing to change`. A command that fails prints its reason on standard error. A value that starts with a minus sign, such as `set x -20`, is read as a value.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | The request succeeded |
-| 1 | `ctl` itself failed (no socket path, unreadable config, protocol error) |
+| 1 | `screendockctl` itself failed (no socket path, unreadable config, protocol error) |
 | 2 | The daemon rejected the request |
 | 3 | No daemon answers on the socket |
 | 4 | The request was invalid |
@@ -64,11 +68,11 @@ screendockd [--config PATH] ctl [--socket PATH] reload
 
 The settings of the running daemon are not written to the config file; they last until the daemon exits. Requests are handled one at a time in arrival order.
 
-A change made to the virtual monitor outside the daemon (see [virtual-display.md](virtual-display.md#following-changes-made-outside-the-daemon)) reaches the supervisor as a display event and is applied like a `ctl set` of `resolution`, `orientation`, `placement`, `x`, `y` or `mode`, with no reply to a client. It goes through validation, classification and the transaction, so a size change from the desktop is a dock cycle, a position change is live, and a rejected size puts the monitor back. `follow-system-changes false` makes the supervisor log such events and ignore them.
+A change made to the virtual monitor outside the daemon (see [virtual-display.md](virtual-display.md#following-changes-made-outside-the-daemon)) reaches the supervisor as a display event and is applied like a `screendockctl set` of `resolution`, `orientation`, `placement`, `x`, `y` or `mode`, with no reply to a client. It goes through validation, classification and the transaction, so a size change from the desktop is a dock cycle, a position change is live, and a rejected size puts the monitor back. `follow-system-changes false` makes the supervisor log such events and ignore them.
 
 The running pipeline executes these changes: `bitrate`, `vbv-buffer-ms` and `keyframe-interval` on the running encoder, the follow setting, and the settings that only matter in extend mode (`placement`, `anchor`, `x`, `y`, `name` and `wayland-backend`) while the mode is `mirror`, which are recorded for the next switch to extend. Changes to `resolution`, `orientation`, `fps`, `preset` and `tune` rebuild the encoder in the video loop, retarget capture when the frame rate changes, and for a new picture size run the dock cycle (see [daemon.md](daemon.md#loops)). They are rejected when the daemon runs with `--no-handshake`, because there is no session to cycle. A change to `mode` creates or removes the virtual monitor, rebuilds the encoder and points capture at the monitor rectangle or at the whole desktop; `placement`, `anchor`, `x` and `y` move the monitor in extend mode and `resolution` resizes it. A desktop that cannot host a monitor rejects the switch to extend with the reason, and the daemon keeps mirroring. See [virtual-display.md](virtual-display.md).
 
-The transaction has three stages. Prepare builds the new encoder aside and encodes one frame with it; an error here changes nothing. Commit puts the change into effect: the video loop swaps the encoder, retargets capture and runs the dock cycle. Verify watches the pipeline for 1 second: the session must not be lost, must be armed at the end, and at least 3 video messages must have been written since the change. A change that fails at commit or verify, and is more than live, is rolled back: the previous settings are put back, which for a size change runs the dock cycle again at the previous size. The answer is `rejected` with the reason and `rolled_back` true (`ctl` prints `rejected (rolled back): REASON`), and the live settings stay at the previous values. A live change has nothing to undo, so a refusal of one reports `rolled_back` false.
+The transaction has three stages. Prepare builds the new encoder aside and encodes one frame with it; an error here changes nothing. Commit puts the change into effect: the video loop swaps the encoder, retargets capture and runs the dock cycle. Verify watches the pipeline for 1 second: the session must not be lost, must be armed at the end, and at least 3 video messages must have been written since the change. A change that fails at commit or verify, and is more than live, is rolled back: the previous settings are put back, which for a size change runs the dock cycle again at the previous size. The answer is `rejected` with the reason and `rolled_back` true (`screendockctl` prints `rejected (rolled back): REASON`), and the live settings stay at the previous values. A live change has nothing to undo, so a refusal of one reports `rolled_back` false.
 
 If the rollback fails as well, the daemon is degraded. The answer is `rejected` with `rolled_back` false and a reason that names both failures. The live settings stay at the last values that worked, `status` shows `state: degraded` and `degraded_reason`, and nothing is retried on its own. The next `set` or `reload` first brings the pipeline back to the last good settings with a dock cycle at that size; when that fails the answer is `rejected` and the daemon stays degraded, and when it works `state` returns to `running` and the command goes on. `status` shows `state: running` otherwise.
 
@@ -91,11 +95,11 @@ The libx264 encoder changes its rate in place when the linked libavcodec applies
 
 ## Reload and SIGHUP
 
-`ctl reload` and SIGHUP both make the daemon read the config file again: the file given with `--config`, or the first file of the resolution order in [configuration.md](configuration.md#config-file). The new file's settings are compared with the live settings, and only the differences are applied through the same path as `set`, as one change: if any difference is rejected, nothing is applied. This also reverts a setting changed with `set` to the file's value. A file that cannot be read or parsed is reported as `rejected` with the reason and changes nothing. SIGHUP has no client to answer, so its result is logged: `config reloaded` with the class and the changed names at info level, or `config reload failed` with the reason at warn level.
+`screendockctl reload` and SIGHUP both make the daemon read the config file again: the file given with `--config`, or the first file of the resolution order in [configuration.md](configuration.md#config-file). The new file's settings are compared with the live settings, and only the differences are applied through the same path as `set`, as one change: if any difference is rejected, nothing is applied. This also reverts a setting changed with `set` to the file's value. A file that cannot be read or parsed is reported as `rejected` with the reason and changes nothing. SIGHUP has no client to answer, so its result is logged: `config reloaded` with the class and the changed names at info level, or `config reload failed` with the reason at warn level.
 
 ## Read-only keys
 
-`status` and `get` also carry facts about the dock's panel. They cannot be set; `ctl set` with one of these names is invalid. `get` without a key lists them with the settings, and `get` with one of these names returns just that value.
+`status` and `get` also carry facts about the dock's panel. They cannot be set; `screendockctl set` with one of these names is invalid. `get` without a key lists them with the settings, and `get` with one of these names returns just that value.
 
 | Key | Value |
 |---|---|

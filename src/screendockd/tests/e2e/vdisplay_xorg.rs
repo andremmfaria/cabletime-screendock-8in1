@@ -24,6 +24,18 @@ fn runtime_command(display: &str, runtime: &Path, args: &[&str]) -> Output {
         .expect("run screendockd")
 }
 
+fn ctl_command(display: &str, runtime: &Path, args: &[&str]) -> Output {
+    Command::new(screendock_testkit::binaries::locate("screendockctl"))
+        .args(["--config", &config()])
+        .args(args)
+        .env("DISPLAY", display)
+        .env("XDG_RUNTIME_DIR", runtime)
+        .env_remove("WAYLAND_DISPLAY")
+        .stdin(Stdio::null())
+        .output()
+        .expect("run screendockctl")
+}
+
 fn monitors(display: &str) -> usize {
     xrandr(display, &["--listmonitors"])
         .lines()
@@ -44,14 +56,12 @@ fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
 
 fn wait_for_daemon(display: &str, runtime: &Path) {
     wait_for("the control socket answers", || {
-        runtime_command(display, runtime, &["ctl", "status"])
-            .status
-            .success()
+        ctl_command(display, runtime, &["status"]).status.success()
     });
 }
 
 fn set_mode(display: &str, runtime: &Path, mode: &str) {
-    let out = runtime_command(display, runtime, &["ctl", "set", "mode", mode]);
+    let out = ctl_command(display, runtime, &["set", "mode", mode]);
     assert_eq!(
         out.status.code(),
         Some(0),

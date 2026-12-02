@@ -55,7 +55,7 @@ rule() {
 
 for root in "${roots[@]}"; do
     # Layers, lowest first: utils, protocol, ports, core, adapters, app, cli. tools is a satellite.
-    rule "$root" utils 'crate::(protocol|ports|core|adapters|app|cli|tools)\b'
+    rule "$root" utils 'crate::(protocol|ports|core|adapters|app|cli|commands|tools)\b'
     rule "$root" protocol 'crate::(ports|core|adapters|app|cli|tools)\b'
     rule "$root" ports 'crate::(core|adapters|app|cli|tools)\b'
     rule "$root" core 'crate::(adapters|app|cli|tools)\b'
@@ -63,12 +63,12 @@ for root in "${roots[@]}"; do
     rule "$root" app 'crate::(adapters|cli)\b'
     rule "$root" tools 'crate::adapters\b' tools/bench.rs tools/heartbeat_loop.rs tools/validation.rs
 
-    # Boundaries between the crates: the link crate holds nothing that only builds on Linux, so its
-    # manifest must not name the capture side dependencies, the daemon or a later crate, and `libc`
+    # Boundaries between the crates: the link crate and the control client hold nothing that only builds on Linux, so their
+    # manifests must not name the capture side dependencies, the daemon or a later crate, and `libc`
     # may only appear in the `cfg(unix)` table.
-    if [ "$(basename "$root")" = screendock-link ]; then
+    if [ "$(basename "$root")" = screendock-link ] || [ "$(basename "$root")" = screendockctl ]; then
         if grep -nE '^(x11rb|rustix|memmap2|signal-hook|zbus|pipewire|ashpd|tokio|screendockd|screendock-capture)[[:space:]]*=' "$root/Cargo.toml"; then
-            echo "layer violation: ${root#"$repo"/}/Cargo.toml names a dependency the link crate must not have"
+            echo "layer violation: ${root#"$repo"/}/Cargo.toml names a dependency the crate must not have"
             fail=1
         fi
         if awk '/^\[/ { unix = ($0 == "[target.\x27cfg(unix)\x27.dependencies]") } /^libc[[:space:]]*=/ && !unix { bad = 1 } END { exit !bad }' "$root/Cargo.toml"; then
@@ -76,7 +76,7 @@ for root in "${roots[@]}"; do
             fail=1
         fi
         if grep -rnE '\b(screendockd|screendock_capture)::' "$root/src" "$root/tests" --include='*.rs' >/dev/null 2>&1; then
-            echo "layer violation: the link crate names a crate above it"
+            echo "layer violation: ${root#"$repo"/} names a crate above it"
             grep -rnE '\b(screendockd|screendock_capture)::' "$root/src" "$root/tests" --include='*.rs'
             fail=1
         fi

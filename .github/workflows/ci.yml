@@ -91,6 +91,10 @@ jobs:
       - name: Build the test support crate alone
         run: cargo build -p screendock-testkit
 
+      # The control client is its own binary; it builds without the daemon.
+      - name: Build the control client alone
+        run: cargo build -p screendockctl
+
       # SCREENDOCK_REQUIRE_XVFB turns "Xvfb missing or unusable" from a skip into a failure, so
       # the X11 capture tests cannot silently stop running in CI.
       - name: Test (cargo test)

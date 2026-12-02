@@ -1,5 +1,5 @@
-//! The control socket of the real binary: `ctl status` and `ctl get` against a running daemon,
-//! exit codes, socket permissions and cleanup at exit.
+//! The control socket of the real binary: `screendockctl status` and `get` against a running
+//! daemon, exit codes, socket permissions and cleanup at exit.
 //!
 //! Skips when Xvfb is unavailable (`SCREENDOCK_REQUIRE_XVFB=1` makes that a failure).
 
@@ -16,13 +16,13 @@ fn socket(runtime: &Path) -> PathBuf {
 }
 
 fn ctl(runtime: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_screendockd"))
-        .args(["--config", &config(), "ctl"])
+    Command::new(screendock_testkit::binaries::locate("screendockctl"))
+        .args(["--config", &config()])
         .args(args)
         .env("XDG_RUNTIME_DIR", runtime)
         .stdin(Stdio::null())
         .output()
-        .expect("run screendockd ctl")
+        .expect("run screendockctl")
 }
 
 fn wait_for_socket(runtime: &Path) {
@@ -217,11 +217,16 @@ fn sighup_and_ctl_reload_apply_the_config_file_differences() {
 }
 
 #[test]
-fn ctl_without_a_daemon_exits_with_code_3() {
-    let dir = tempfile::tempdir().unwrap();
-    let output = ctl(dir.path(), &["status"]);
-    assert_eq!(output.status.code(), Some(3));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("no daemon"));
+fn the_removed_ctl_subcommand_is_rejected_as_an_unrecognized_subcommand() {
+    let output = Command::new(env!("CARGO_BIN_EXE_screendockd"))
+        .args(["--config", &config(), "ctl", "status"])
+        .stdin(Stdio::null())
+        .output()
+        .expect("run screendockd");
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("unrecognized subcommand"), "{stderr}");
+    assert!(output.stdout.is_empty());
 }
 
 #[test]

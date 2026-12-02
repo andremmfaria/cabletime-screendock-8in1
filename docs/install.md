@@ -20,7 +20,7 @@ CI builds a `.deb`, an `.rpm` and a `.crate` for each workspace member for each 
 
 On GNOME under Wayland, extend mode needs a running PipeWire and the Mutter ScreenCast service of the session, which a normal GNOME session provides; no further package is needed. The portal path needs `xdg-desktop-portal` and a portal backend for the desktop.
 
-The binary in both packages starts without further setup besides its libraries: `screendockd --version`, `--help`, `ctl --help` and `vdisplay probe` (with `--config` pointing at the template) run from an extracted package root. `deploy/check-packages.sh <dir>` verifies the payload, modes, the PipeWire and X server dependencies (`libpipewire-0.3-0t64 | libpipewire-0.3-0` in the `.deb`, `libpipewire-0.3.so.0` and `pipewire-libs` in the `.rpm`), the config files, the maintainer scripts and scriptlets, the unit lines and that start, and runs in the package workflow. `deploy/check-deploy.sh` runs the static checks of the system terminal files (launcher syntax and dry runs, `udevadm verify` of the activation rule and `systemd-analyze verify` of the three units) on the files in `deploy/` or on an extracted package root, and runs in CI.
+The binary in both packages starts without further setup besides its libraries: `screendockd --version`, `--help` and `vdisplay probe` (with `--config` pointing at the template), and `screendockctl --version` and `--help`, run from an extracted package root. Both packages ship the daemon and the control client, `/usr/bin/screendockctl`, in one file; there is no separate control client package. `deploy/check-packages.sh <dir>` verifies the payload, modes, the PipeWire and X server dependencies (`libpipewire-0.3-0t64 | libpipewire-0.3-0` in the `.deb`, `libpipewire-0.3.so.0` and `pipewire-libs` in the `.rpm`), the config files, the maintainer scripts and scriptlets, the unit lines and that start, and runs in the package workflow. `deploy/check-deploy.sh` runs the static checks of the system terminal files (launcher syntax and dry runs, `udevadm verify` of the activation rule and `systemd-analyze verify` of the three units) on the files in `deploy/` or on an extracted package root, and runs in CI.
 
 The packages are built with the `encode-ffmpeg` and `capture-wayland` features. The runtime libraries come from the distribution: dependencies are derived from the binary for the `.deb`, which also names `libpipewire-0.3-0t64` or `libpipewire-0.3-0` explicitly, and the `.rpm` requires `ffmpeg-libs` and `pipewire-libs`. Both packages recommend `xdg-desktop-portal`, which a Wayland desktop uses to hand out screen streams. The system terminal adds dependencies on an X server with the dummy driver and libinput, `xauth`, `xset`, `xsetroot`, `xterm`, `login` and `util-linux`: `xserver-xorg-core`, `xserver-xorg-video-dummy`, `xserver-xorg-input-libinput`, `xauth`, `x11-xserver-utils`, `xterm`, `login` and `util-linux` in the `.deb`, and `xorg-x11-server-Xorg`, `xorg-x11-drv-dummy`, `xorg-x11-drv-libinput`, `/usr/bin/xauth`, `/usr/bin/xset`, `/usr/bin/xsetroot`, `/usr/bin/xterm` and `util-linux` in the `.rpm`. A Wayland session also needs a running PipeWire and a portal backend for its compositor (`xdg-desktop-portal-gnome`, `xdg-desktop-portal-wlr` or `xdg-desktop-portal-kde`); the packages do not require them.
 
@@ -56,10 +56,10 @@ The udev rule `98-screendock-system.rules` matches the hidraw node of USB interf
 
 To log in, type a user name and password on a keyboard attached to the machine. The X server reads keyboards through libinput, so it needs read access to `/dev/input/event*`, which the `input` group has; the `screendock` user is created as a member of `input`. The keyboard is shared with the rest of the system, so keystrokes reach the dock terminal and any other session that reads the same keyboard. Logging out returns to the prompt.
 
-The `screendock` user is a system account with no home directory and the `nologin` shell. The daemon of the system terminal keeps its control socket in `/run/screendockd/screendockd/control.sock`. To use `ctl` against it, run it as root or as `screendock` with `XDG_RUNTIME_DIR=/run/screendockd`:
+The `screendock` user is a system account with no home directory and the `nologin` shell. The daemon of the system terminal keeps its control socket in `/run/screendockd/screendockd/control.sock`. To use `screendockctl` against it, run it as root or as `screendock` with `XDG_RUNTIME_DIR=/run/screendockd`:
 
 ```text
-sudo XDG_RUNTIME_DIR=/run/screendockd screendockd ctl status
+sudo XDG_RUNTIME_DIR=/run/screendockd screendockctl status
 ```
 
 Logs:
@@ -80,7 +80,7 @@ The first command opts out and the second opts back in. With both masked, `scree
 
 ## Service
 
-The unit is `PartOf` and `WantedBy` `graphical-session.target`, runs `/usr/bin/screendockd run`, and restarts on failure after two seconds. `ExecReload` runs `screendockd ctl reload`, and `ExecStopPost` runs `screendockd vdisplay cleanup` so a monitor left by a killed daemon is removed; both need the same `DISPLAY` and `XAUTHORITY` as the daemon, and cleanup does nothing when the X server is gone. The daemon exits with an error after 100 consecutive failed frames so that this restart takes effect.
+The unit is `PartOf` and `WantedBy` `graphical-session.target`, runs `/usr/bin/screendockd run`, and restarts on failure after two seconds. `ExecReload` runs `screendockctl reload`, and `ExecStopPost` runs `screendockd vdisplay cleanup` so a monitor left by a killed daemon is removed; both need the same `DISPLAY` and `XAUTHORITY` as the daemon, and cleanup does nothing when the X server is gone. The daemon exits with an error after 100 consecutive failed frames so that this restart takes effect.
 
 ```text
 systemctl --user daemon-reload

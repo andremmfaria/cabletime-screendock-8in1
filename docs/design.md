@@ -16,7 +16,7 @@ Supported:
 - H.264 Constrained Baseline encoding without B-frames through libx264 (feature `encode-ffmpeg`), keyframe bundles of SPS, PPS, SEI and IDR as one message, single-NAL inter-frames. See [encoding.md](encoding.md).
 - A configurable picture size with the width and height carried in every video header. See [daemon.md](daemon.md#resolution).
 - Mirror mode and extend mode, where the daemon creates a monitor for the dock on X11 (RandR), GNOME (Mutter), sway (headless output) or through the portal. See [virtual-display.md](virtual-display.md).
-- A control socket and the `ctl` command to read and change settings while the daemon runs. See [control.md](control.md).
+- A control socket and the `screendockctl` command to read and change settings while the daemon runs. See [control.md](control.md).
 - Packages (`.deb` and `.rpm`), a udev rule, a systemd user unit and a template config. See [install.md](install.md).
 
 Not covered:

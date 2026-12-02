@@ -42,8 +42,12 @@ jobs:
         with:
           workspaces: src
 
-      - name: Build release binary
-        run: cargo build --release --verbose -p screendockd --features encode-ffmpeg,capture-wayland
+      # The screendockd package ships both binaries: the daemon and the control client its units
+      # call for ExecReload.
+      - name: Build release binaries
+        run: |
+          cargo build --release --verbose -p screendockd --features encode-ffmpeg,capture-wayland
+          cargo build --release --verbose -p screendockctl
 
       # cargo-deb and cargo-generate-rpm aren't part of the default toolchain; `cargo install`
       # builds them from source off crates.io using nothing but network access + GITHUB_TOKEN's

@@ -31,7 +31,7 @@ The command line option `--config PATH` bypasses this order and loads that file 
 | `virtual_display.fallback` | string | `mirror` | `mirror` continues in mirror mode and reports the reason when the monitor cannot be created; `fail` ends startup with an error. Read when the monitor is created |
 | `virtual_display.wayland_backend` | string | `auto` | `auto`, `mutter`, `portal` or `wlroots`. `auto` picks Mutter on GNOME when its ScreenCast service is on the session bus, a headless output on sway, and the portal where it offers a virtual source; the other values force one mechanism. Mutter and the portal place the monitor themselves, so `placement` and `anchor` do not apply to them. Live key |
 | `virtual_display.follow_system_changes` | boolean | true | Follow size, rotation and position changes made in the desktop's display settings. Live key |
-| `virtual_display.edid` | string | `dock` | `dock` uses the dock's EDID with synthetic values when the dock sent none; `synthetic` always uses synthetic values. It also decides what the read-only `edid-*` keys of `ctl status` report: the dock's EDID, the cached one, or the configured size. Read when the monitor is created |
+| `virtual_display.edid` | string | `dock` | `dock` uses the dock's EDID with synthetic values when the dock sent none; `synthetic` always uses synthetic values. It also decides what the read-only `edid-*` keys of `screendockctl status` report: the dock's EDID, the cached one, or the configured size. Read when the monitor is created |
 | `virtual_display.restore_on_exit` | boolean | true | Restore the previous layout when the daemon exits. Read when the monitor is created |
 | `control.enabled` | boolean | true | Serve the control socket |
 | `control.socket` | string | empty | Socket path. Empty uses `$XDG_RUNTIME_DIR/screendockd/control.sock` |
@@ -68,7 +68,12 @@ capture [--frames N] [--out-dir DIR] [--backend auto|x11|wayland]
 run     [--mi00 PATH] [--mi01 PATH] [--h264-file PATH] [--backend auto|x11|wayland]
         [--max-frames N] [--no-handshake]
 bench   [--h264-file PATH] [--backend auto|x11|wayland] [--duration-secs N]
-ctl     [--socket PATH] status | get [KEY] | set KEY VALUE | reload
+```
+
+The control client is a separate binary with its own command line:
+
+```text
+screendockctl [--config PATH] [--socket PATH] status | get [KEY] | set KEY VALUE | reload
 ```
 
 | Option | Default | Meaning |
@@ -86,9 +91,9 @@ ctl     [--socket PATH] status | get [KEY] | set KEY VALUE | reload
 | `--out-dir` | current directory | Directory for `capture` output, created if missing |
 | `--backend` | `capture.backend` | Capture backend for this run |
 | `--max-frames` | unlimited | `run` stops after this many frames |
-| `--socket` | `control.socket` | `ctl` control socket path |
+| `--socket` | `control.socket` | `screendockctl` control socket path |
 
-Discovery runs only when a node needed by the command was not given on the command line. Heartbeat-only runs never open MI_01 and video-only runs never open MI_00. `replay` opens MI_00 as well, to run the handshake, unless `--no-handshake` is given. `capture` and `bench` never touch the dock; see [capture.md](capture.md) and [encoding.md](encoding.md#cpu-measurement). `run` is described in [daemon.md](daemon.md). SIGHUP makes a running daemon read the config file again, see [control.md](control.md#reload-and-sighup). `bench` takes `--duration-secs` like `isolate`. `ctl` is described in [control.md](control.md).
+Discovery runs only when a node needed by the command was not given on the command line. Heartbeat-only runs never open MI_01 and video-only runs never open MI_00. `replay` opens MI_00 as well, to run the handshake, unless `--no-handshake` is given. `capture` and `bench` never touch the dock; see [capture.md](capture.md) and [encoding.md](encoding.md#cpu-measurement). `run` is described in [daemon.md](daemon.md). SIGHUP makes a running daemon read the config file again, see [control.md](control.md#reload-and-sighup). `bench` takes `--duration-secs` like `isolate`. `screendockctl` is described in [control.md](control.md).
 
 ## Permissions
 

@@ -18,7 +18,7 @@ Environment=XAUTHORITY=/run/screendock/Xauthority
 Environment=XDG_RUNTIME_DIR=/run/screendockd
 ExecStartPre=/usr/libexec/screendockd/terminal-start --wait
 ExecStart=/usr/bin/screendockd run --backend x11
-ExecReload=/usr/bin/screendockd ctl reload
+ExecReload=/usr/bin/screendockctl reload
 Restart=on-failure
 RestartSec=2
 RestartPreventExitStatus=69

@@ -14,6 +14,7 @@ need() { # need <label> <haystack> <pattern>
 
 contents=$(dpkg-deb -c "$deb")
 need "deb binary is 0755" "$contents" '^-rwxr-xr-x .* \./usr/bin/screendockd$'
+need "deb control client is 0755" "$contents" '^-rwxr-xr-x .* \./usr/bin/screendockctl$'
 need "deb udev rule is 0644" "$contents" '^-rw-r--r-- .* \./lib/udev/rules\.d/99-screendock\.rules$'
 need "deb user unit is 0644" "$contents" '^-rw-r--r-- .* \./usr/lib/systemd/user/screendockd\.service$'
 need "deb config template is 0644" "$contents" '^-rw-r--r-- .* \./etc/screendockd/screendock_cfg\.toml$'
@@ -38,6 +39,7 @@ done
 
 rpm_files=$(rpm -qplv "$rpm")
 need "rpm binary is 0755" "$rpm_files" '^-rwxr-xr-x .* /usr/bin/screendockd$'
+need "rpm control client is 0755" "$rpm_files" '^-rwxr-xr-x .* /usr/bin/screendockctl$'
 need "rpm user unit is 0644" "$rpm_files" '^-rw-r--r-- .* /usr/lib/systemd/user/screendockd\.service$'
 need "rpm udev rule is 0644" "$rpm_files" '^-rw-r--r-- .* /usr/lib/udev/rules\.d/99-screendock\.rules$'
 need "rpm config template is 0644" "$rpm_files" '^-rw-r--r-- .* /etc/screendockd/screendock_cfg\.toml$'
@@ -64,12 +66,16 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 dpkg-deb -x "$deb" "$root"
 unit="$root/usr/lib/systemd/user/screendockd.service"
-need "unit has ExecReload" "$(cat "$unit")" '^ExecReload=/usr/bin/screendockd ctl reload$'
+need "unit has ExecReload" "$(cat "$unit")" '^ExecReload=/usr/bin/screendockctl reload$'
 need "unit has ExecStopPost" "$(cat "$unit")" '^ExecStopPost=/usr/bin/screendockd vdisplay cleanup$'
 version=$("$root/usr/bin/screendockd" --version)
 need "extracted binary reports its version" "$version" "^screendockd ${2:-[0-9]+\.[0-9]+\.[0-9]+}\$"
 cfg="$root/etc/screendockd/screendock_cfg.toml"
 echo "--- static checks of the system terminal files from the package"
 "$(dirname "$0")/check-deploy.sh" "$root" || fail=1
-"$root/usr/bin/screendockd" --config "$cfg" ctl --help >/dev/null && echo "ok   ctl --help runs" || { echo "FAIL ctl --help"; fail=1; }
+ctl_version=$("$root/usr/bin/screendockctl" --version)
+need "extracted control client reports its version" "$ctl_version" "^screendockctl ${2:-[0-9]+\.[0-9]+\.[0-9]+}\$"
+"$root/usr/bin/screendockctl" --config "$cfg" --help >/dev/null && echo "ok   screendockctl --help runs" || { echo "FAIL screendockctl --help"; fail=1; }
+system_unit="$root/usr/lib/systemd/system/screendockd-system.service"
+need "system unit has ExecReload" "$(cat "$system_unit")" '^ExecReload=/usr/bin/screendockctl reload$'
 exit $fail
