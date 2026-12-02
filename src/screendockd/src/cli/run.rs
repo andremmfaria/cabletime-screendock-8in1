@@ -17,11 +17,14 @@ use crate::adapters::display::SystemDisplayProvider;
 use crate::adapters::encode::create_encoder;
 use crate::adapters::transport::edid_cache::{default_path as edid_cache_path, FileEdidStore};
 use crate::adapters::transport::hidraw::HidrawHandle;
-use crate::app::daemon::{self, DaemonParams, DEFAULT_MAX_CONSECUTIVE_ERRORS};
 use crate::app::monitor::{MonitorManager, MonitorPipeline};
-use crate::app::pipeline::{EncoderBuilder, EncoderPipeline, PipelineKnobs, PipelineState};
+use crate::app::pipeline::EncoderPipeline;
 use crate::app::supervisor::{PipelineHandle, ReloadFn, Supervisor};
 use crate::core::reconfig::LiveSettings;
+use crate::pipeline::dock;
+use crate::pipeline::{
+    EncoderBuilder, PipelineKnobs, PipelineParams, PipelineState, DEFAULT_MAX_CONSECUTIVE_ERRORS,
+};
 use crate::ports::capture::{CaptureArea, CaptureError, CaptureTarget};
 use crate::ports::command::Command;
 use crate::ports::control::ControlCall;
@@ -98,7 +101,7 @@ pub(super) fn run(args: RunArgs, config: &Config, config_path: Option<&PathBuf>)
     let pipeline = PipelineState::with_builder(
         PipelineKnobs {
             area,
-            ..PipelineKnobs::from_live(&live)
+            ..PipelineKnobs::from(&live)
         },
         encoder.supports_live_rate(),
         EncoderBuilder::new(move |settings| create_encoder(&kind, settings)),
@@ -128,7 +131,7 @@ pub(super) fn run(args: RunArgs, config: &Config, config_path: Option<&PathBuf>)
         height = geometry.height().0,
         "starting daemon"
     );
-    let params = DaemonParams {
+    let params = PipelineParams {
         geometry,
         session: session_settings(config, geometry.size(), &args.handshake),
         max_frames: args.max_frames,
@@ -136,7 +139,7 @@ pub(super) fn run(args: RunArgs, config: &Config, config_path: Option<&PathBuf>)
         pipeline,
     };
     let mut source = CaptureSource::new(capture);
-    let result = daemon::run(
+    let result = dock::run(
         mi00_handle,
         mi01_handle,
         &mut source,

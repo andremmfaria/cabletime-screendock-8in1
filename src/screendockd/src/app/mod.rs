@@ -1,7 +1,6 @@
-//! The application layer: the daemon that wires a session, a capture backend and an encoder
-//! together through their ports, and the supervisor that owns the live settings and hands changes to the video loop.
+//! The application layer: the supervisor that owns the live settings and hands changes to the
+//! video loop, and the pipeline handles it drives.
 
-pub mod daemon;
 pub mod monitor;
 pub mod pipeline;
 pub mod supervisor;

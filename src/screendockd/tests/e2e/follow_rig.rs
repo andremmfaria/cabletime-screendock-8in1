@@ -10,12 +10,15 @@ use std::time::{Duration, Instant};
 use screendockd::adapters::capture::source::CaptureSource;
 use screendockd::adapters::display::SystemDisplayProvider;
 use screendockd::adapters::encode::prerecorded::PrerecordedEncoder;
-use screendockd::app::daemon::{run, DaemonError, DaemonParams, DaemonReport, PipelineKnobs};
 use screendockd::app::monitor::{MonitorManager, MonitorPipeline};
-use screendockd::app::pipeline::{EncoderBuilder, EncoderPipeline, PipelineState};
+use screendockd::app::pipeline::EncoderPipeline;
 use screendockd::app::supervisor::Supervisor;
 use screendockd::core::reconfig::LiveSettings;
 use screendockd::core::session::SessionSettings;
+use screendockd::pipeline::dock::run;
+use screendockd::pipeline::{
+    EncoderBuilder, PipelineError, PipelineKnobs, PipelineParams, PipelineReport, PipelineState,
+};
 use screendockd::ports::capture::{
     CaptureArea, CaptureBackend, CaptureError, CaptureTarget, Frame, PixelFormat,
 };
@@ -114,7 +117,7 @@ pub(crate) struct Rig {
     pub(crate) dock: FakeDock,
     pub(crate) commands: Sender<Command>,
     stop: Arc<AtomicBool>,
-    daemon: JoinHandle<Result<DaemonReport, DaemonError>>,
+    daemon: JoinHandle<Result<PipelineReport, PipelineError>>,
     supervisor: JoinHandle<()>,
     pub(crate) built: Arc<Mutex<Vec<EncoderSettings>>>,
     pub(crate) emitted: Emitted,
@@ -159,12 +162,12 @@ pub(crate) fn rig_with(provider: SystemDisplayProvider, follow: bool) -> Rig {
     let state = PipelineState::with_builder(
         PipelineKnobs {
             area,
-            ..PipelineKnobs::from_live(&live)
+            ..PipelineKnobs::from(&live)
         },
         true,
         EncoderBuilder::new(make.clone()),
     );
-    let params = DaemonParams {
+    let params = PipelineParams {
         geometry: live.geometry,
         session: fast_settings(live.geometry.size()),
         max_frames: None,
@@ -224,7 +227,7 @@ impl Rig {
         }
     }
 
-    pub(crate) fn finish(self) -> (DaemonReport, FakeDock) {
+    pub(crate) fn finish(self) -> (PipelineReport, FakeDock) {
         self.stop.store(true, Ordering::Relaxed);
         let report = self.daemon.join().unwrap().unwrap();
         let _ = self.commands.send(Command::Shutdown);

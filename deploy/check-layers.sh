@@ -63,7 +63,7 @@ for root in "${roots[@]}"; do
     rule "$root" ports 'crate::(core|adapters|app|cli|tools|testing)\b'
     rule "$root" core 'crate::(adapters|app|cli|tools|testing)\b' core/session/tests.rs
     rule "$root" adapters 'crate::(core|app|cli)\b'
-    rule "$root" app 'crate::(adapters|cli)\b' app/daemon.rs
+    rule "$root" app 'crate::(adapters|cli)\b'
     rule "$root" tools 'crate::adapters\b' tools/bench.rs tools/heartbeat_loop.rs tools/validation.rs
     rule "$root" testing 'crate::(core|app|cli)\b'
 
@@ -77,7 +77,10 @@ for root in "${roots[@]}"; do
     rule "$root" adapters/transport "$link_bound"
     rule "$root" adapters/encode "$link_bound"
     rule "$root" adapters/control "$link_bound"
-    rule "$root" pipeline "$link_bound"
+    # The stream size watch still reports through the command channel, so the pipeline may name
+    # `ports::command` and `ports::display` until the watch leaves it.
+    pipeline_bound='crate::(adapters::(capture|display)|ports::(capture)|core::(reconfig|display_policy)|app)\b'
+    rule "$root" pipeline "$pipeline_bound"
     for f in transport encode control frame_source; do
         [ -f "$root/src/ports/$f.rs" ] || continue
         if grep -nE "$link_bound" "$root/src/ports/$f.rs" >/dev/null; then

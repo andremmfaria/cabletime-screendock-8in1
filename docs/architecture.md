@@ -52,12 +52,13 @@ The dock exposes two HID interfaces under one VID/PID. MI_00 is the JSON-RPC con
 | `core::reconfig::transaction` | The `Reconfig` transaction over a `ReconfigTarget`: prepare, commit, verify and rollback as typestates | Implemented, unit tested |
 | `core::reconfig::keys` | The names of the live settings on the control interface: `SettingKey`, `setting_values`, `changed_keys` and `answer_read`, which answers `status` and `get` | Implemented, unit tested |
 | `core::keyframe` | `KeyframeClock`: which frames the encoder is asked to make keyframes, with an interval that can change while it runs | Implemented, unit tested |
-| `app::pipeline` | `PipelineState` (hand-over of bit rate and keyframe interval from the supervisor to the video loop) and `EncoderPipeline`, the `PipelineHandle` of a running daemon | Implemented, unit tested |
+| `pipeline::state` | `PipelineState` (hand-over of bit rate and keyframe interval from the supervisor to the video loop), `PipelineKnobs`, `EncoderBuilder` and `probe_build` | Implemented, unit tested |
+| `app::pipeline` | `EncoderPipeline`, the `PipelineHandle` of a running daemon, and the conversion from `LiveSettings` to `PipelineKnobs` | Implemented, unit tested |
 | `core::display_policy` | Pure display policy: `decide` chooses mirror or a virtual monitor mechanism (`X11Randr` with its tier, `Mutter`, `Portal`, `Wlroots`) from `DisplayFacts` and the `[virtual_display]` section, `virtual_support` reports `Supported`, `Unsupported` with a reason or `Unknown`, and `place_monitor` computes the monitor rectangle from the placement, anchor and size | Implemented, unit tested |
 | `ports::display` | `DisplayFacts` (display server, desktop, outputs, RandR version, spare output, Mutter ScreenCast, portal source types, sway socket), `OutputFacts`, `OutputId` and `Rect`, plus the virtual monitor interfaces: `VirtualDisplay` (creates a monitor from a `MonitorSpec`), `VirtualMonitor` (a handle that removes the monitor when dropped), `DisplayProvider` (gathers facts and builds the display for a policy decision), `MonitorName` (printable ASCII, at most 32 characters) and `VdisplayError` | Implemented, unit tested |
 | `core::reconfig` | The live settings model: `LiveSettings` (every setting that can change while the daemon runs), `SettingsPatch` (a validated partial change), `ChangeClass`, `ReconfigAction`, `ReconfigPlan` and the pure `plan_change`. See [Live settings and change classes](#live-settings-and-change-classes) | Implemented, unit tested |
 | `app::monitor` | `MonitorManager` (creates, moves, resizes and removes the virtual monitor as the live settings change, and reports the capture area) and `MonitorPipeline` (an `EncoderPipeline` that runs the monitor steps of each change first). See [virtual-display.md](virtual-display.md) | Implemented, unit tested; verified on Xorg with the dummy driver |
-| `app::daemon` | The dock session plus the capture, encode, frame and write loop with the error policy; video is written only while the session is armed. See [daemon.md](daemon.md) | Implemented, tested against Xvfb and loopback files. Requires on-device validation |
+| `pipeline::dock` | The dock session plus the capture, encode, frame and write loop with the error policy; video is written only while the session is armed. See [daemon.md](daemon.md) | Implemented, tested against Xvfb and loopback files. Requires on-device validation |
 | `tools::bench` | CPU time measurement of capture plus encode | Implemented, unit tested. Measurement on the target host is pending |
 | `ports::frame_source` | `FrameSource` trait the video loop reads from, `Frame`, `PixelFormat`, `FrameError`, `Rect`, `CaptureArea`, `CaptureTarget` and `DEFAULT_MONITOR_NAME` | Implemented, unit tested |
 | `ports::capture` | `CaptureBackend` trait and `CaptureError`; the frame types stay reachable at this path. `adapters::capture::source::CaptureSource` serves a backend as a `FrameSource`. See [capture.md](capture.md) | Implemented, unit tested |
@@ -82,7 +83,8 @@ Every source directory has a `types.rs` that holds the declarations of that dire
 | `adapters::capture` | `SessionType`, `BackendKind`, `X11ShmCapture`, `WaylandPortalCapture` and the Wayland stream state |
 | `adapters::encode` | `EncoderKind`, `FfmpegEncoder`, `PrerecordedEncoder` |
 | `adapters::transport` | `HidrawHandle`, `Mi00Path`, `Mi01Path`, `DeviceIds`, `DockHidrawPaths`, `DiscoveryError`, the discovery constants |
-| `app` | `DaemonParams`, `DaemonReport`, `DaemonError`, the daemon constants, `Supervisor`, the `PipelineHandle` trait, `NullPipeline`, `ReloadFn`, `PipelineKnobs`, `PipelineState` and `EncoderPipeline` |
+| `pipeline` | `PipelineParams`, `PipelineReport`, `PipelineError`, the loop constants, `PipelineKnobs`, `EncoderBuilder` and `PipelineState` |
+| `app` | `Supervisor`, the `PipelineHandle` trait, `NullPipeline`, `ReloadFn`, `EncoderPipeline`, `MonitorManager`, `MonitorPipeline` and the apply and verify timeouts |
 | `cli` | the clap argument structs and enums, the parsed command and `Services` (the supervisor, SIGHUP and control socket of a running daemon) |
 | `tools` | the replay, isolate, heartbeat and bench parameter, report and statistics types and their errors |
 | `testing` | `FakeDock`, `FakeDockConfig`, `StartedReply`, `VideoStats` and the fake dock state |
@@ -119,7 +121,7 @@ Placement, name and backend changes in mirror mode need no action; the new value
 
 ## Layering rules
 
-Layers, lowest first: `utils`, `protocol`, `ports`, `core`, `adapters`, `app`, `cli`. `utils` is the cross-cutting base layer: configuration loading, logging setup and the plain value types shared by several layers (`utils::types`), no domain logic, and it imports nothing else from the crate. `tools` and `testing` are satellites.
+Layers, lowest first: `utils`, `protocol`, `ports`, `core`, `adapters`, `app`, `cli`. `utils` is the cross-cutting base layer: configuration loading, logging setup and the plain value types shared by several layers (`utils::types`), no domain logic, and it imports nothing else from the crate. `pipeline` is the video loop and the state it shares with the supervisor: it imports `ports`, `protocol`, `core::session`, `core::keyframe`, `core::display_info` and `utils`, and never `app`, `core::reconfig` or the capture and display adapters. `tools` and `testing` are satellites.
 
 | Layer | May import | Must not import |
 |---|---|---|

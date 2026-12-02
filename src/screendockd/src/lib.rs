@@ -10,6 +10,7 @@ pub mod adapters;
 pub mod app;
 pub mod cli;
 pub mod core;
+pub mod pipeline;
 pub mod ports;
 pub mod protocol;
 #[cfg(any(test, feature = "testing"))]

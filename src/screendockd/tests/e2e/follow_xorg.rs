@@ -10,7 +10,7 @@ use std::ops::Deref;
 use std::time::{Duration, Instant};
 
 use screendockd::adapters::display::{RecoveryStore, SystemDisplayProvider};
-use screendockd::app::daemon::DaemonReport;
+use screendockd::pipeline::PipelineReport;
 use screendockd::ports::capture::CaptureArea;
 use screendockd::ports::display::Rect;
 use screendockd::protocol::control::{ControlRequest, ControlResponse};
@@ -78,7 +78,7 @@ impl XorgRig {
         xrandr(d, &["--output", output, "--mode", "1600x900t"]);
     }
 
-    fn finish(self) -> (DaemonReport, FakeDock) {
+    fn finish(self) -> (PipelineReport, FakeDock) {
         self.rig.finish()
     }
 }

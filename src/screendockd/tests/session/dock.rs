@@ -7,9 +7,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use screendockd::adapters::encode::prerecorded::PrerecordedEncoder;
-use screendockd::app::daemon::{run, DaemonParams, DaemonReport, PipelineKnobs};
-use screendockd::app::pipeline::PipelineState;
 use screendockd::core::session::SessionSettings;
+use screendockd::pipeline::dock::run;
+use screendockd::pipeline::{PipelineKnobs, PipelineParams, PipelineReport, PipelineState};
 use screendockd::ports::encode::EncoderSettings;
 use screendockd::ports::frame_source::{Frame, FrameError, FrameSource, PixelFormat};
 use screendockd::ports::transport::EdidStore;
@@ -51,14 +51,14 @@ fn encoder() -> PrerecordedEncoder {
     PrerecordedEncoder::new(vec![key, inter], settings).unwrap()
 }
 
-fn params(max_frames: Option<u64>) -> DaemonParams {
+fn params(max_frames: Option<u64>) -> PipelineParams {
     let mut session = SessionSettings::new(geometry().size(), Duration::from_millis(50));
     session.machine_name = "TESTHOST".into();
     session.ready_timeout = Duration::from_millis(400);
     session.reply_timeout = Duration::from_millis(400);
     session.settle_delay = Duration::from_millis(100);
     session.retry_delay = Duration::from_millis(50);
-    DaemonParams {
+    PipelineParams {
         geometry: geometry(),
         session,
         max_frames,
@@ -201,7 +201,7 @@ fn lost_session_pauses_video_and_is_redone_without_restarting() {
     let (dock, mi00, mi01) = FakeDock::spawn_with_video(FakeDockConfig::fresh());
     let stop = AtomicBool::new(false);
     let params = params(None);
-    let report: DaemonReport = std::thread::scope(|scope| {
+    let report: PipelineReport = std::thread::scope(|scope| {
         let worker =
             scope.spawn(|| run(mi00, mi01, &mut Solid, &mut encoder(), &params, &stop).unwrap());
         let wait = |what: &str, cond: &dyn Fn() -> bool| {

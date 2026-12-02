@@ -7,6 +7,7 @@
 # Prints every missing name and every added name per feature set. Exit status 1 when a name is missing
 # or when the added names differ from the expected ones.
 set -uo pipefail
+export LC_ALL=C
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/.." && pwd)
 base=${1:?usage: check-test-names.sh <baseline-dir> [added-name...]}

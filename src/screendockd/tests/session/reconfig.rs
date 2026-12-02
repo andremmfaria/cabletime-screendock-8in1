@@ -8,11 +8,14 @@ use std::time::{Duration, Instant};
 
 use screendockd::adapters::capture::source::CaptureSource;
 use screendockd::adapters::encode::prerecorded::PrerecordedEncoder;
-use screendockd::app::daemon::{run, DaemonError, DaemonParams, DaemonReport, PipelineKnobs};
-use screendockd::app::pipeline::{EncoderBuilder, EncoderPipeline, PipelineState};
+use screendockd::app::pipeline::EncoderPipeline;
 use screendockd::app::supervisor::Supervisor;
 use screendockd::core::reconfig::LiveSettings;
 use screendockd::core::session::{Session, SessionError, SessionSettings, SessionState};
+use screendockd::pipeline::dock::run;
+use screendockd::pipeline::{
+    EncoderBuilder, PipelineError, PipelineKnobs, PipelineParams, PipelineReport, PipelineState,
+};
 use screendockd::ports::capture::{
     CaptureArea, CaptureBackend, CaptureError, CaptureTarget, Frame, PixelFormat,
 };
@@ -136,7 +139,7 @@ fn live_bitrate_and_keyframe_interval_changes_need_no_new_handshake() {
     session.reply_timeout = Duration::from_millis(400);
     session.settle_delay = Duration::from_millis(100);
     session.retry_delay = Duration::from_millis(50);
-    let params = DaemonParams {
+    let params = PipelineParams {
         geometry: geometry(),
         session,
         max_frames: None,
@@ -480,7 +483,7 @@ struct Rig {
     dock: FakeDock,
     supervisor: Supervisor,
     stop: Arc<AtomicBool>,
-    daemon: std::thread::JoinHandle<Result<DaemonReport, DaemonError>>,
+    daemon: std::thread::JoinHandle<Result<PipelineReport, PipelineError>>,
     built: Arc<Mutex<Vec<EncoderSettings>>>,
     emitted: Emitted,
     targets: Arc<Mutex<Vec<CaptureTarget>>>,
@@ -519,7 +522,7 @@ fn rig(refused_by_encoder: Option<PictureSize>) -> Rig {
         EncoderBuilder::new(make.clone()),
     );
     let session = fast_settings(geometry().size());
-    let params = DaemonParams {
+    let params = PipelineParams {
         geometry: geometry(),
         session,
         max_frames: None,
@@ -563,7 +566,7 @@ fn rig(refused_by_encoder: Option<PictureSize>) -> Rig {
 }
 
 impl Rig {
-    fn finish(self) -> (DaemonReport, FakeDock) {
+    fn finish(self) -> (PipelineReport, FakeDock) {
         self.stop.store(true, Ordering::Relaxed);
         (self.daemon.join().unwrap().unwrap(), self.dock)
     }
