@@ -4,11 +4,11 @@ use std::marker::PhantomData;
 
 use thiserror::Error;
 
-use crate::protocol::display::{DisplayError, DisplayGeometry, Orientation};
 use crate::utils::types::{
-    CaptureConfig, DisplayConfig, DisplayMode, EncodeConfig, Placement, VirtualDisplayConfig,
-    WaylandBackend, X264Preset,
+    CaptureConfig, DisplayMode, Placement, VirtualDisplayConfig, WaylandBackend,
 };
+use screendock_link::protocol::display::{DisplayError, DisplayGeometry, Orientation};
+use screendock_link::utils::types::{DisplayConfig, EncodeConfig, X264Preset};
 
 /// Highest accepted capture frame rate.
 pub const MAX_FPS: u32 = 240;

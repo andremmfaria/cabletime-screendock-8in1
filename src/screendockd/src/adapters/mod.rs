@@ -1,8 +1,5 @@
-//! Adapters: concrete implementations of the ports.
+//! Adapters of the daemon: screen capture and virtual displays.
 
 pub mod capture;
-pub mod control;
 pub mod display;
-pub mod encode;
-pub mod transport;
 pub mod types;

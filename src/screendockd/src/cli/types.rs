@@ -9,11 +9,11 @@ use std::time::Duration;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
-use crate::adapters::control::ControlServer;
 use crate::ports::command::Command as ControlCommand;
 #[cfg(feature = "tools")]
 use crate::tools::validation::IsolateMode;
 use crate::utils::config::CaptureBackendChoice;
+use screendock_link::adapters::control::ControlServer;
 
 /// Independent, unofficial Linux userspace driver for the CABLETIME ScreenDock (CB09W).
 #[derive(Debug, Parser)]
@@ -274,6 +274,11 @@ pub(super) const EXIT_UNREACHABLE: u8 = 3;
 
 /// Exit code for an invalid request.
 pub(super) const EXIT_INVALID: u8 = 4;
+
+/// Exit status when another process holds the dock's lock (`EX_UNAVAILABLE` of sysexits.h). Both
+/// shipped systemd units list it in `RestartPreventExitStatus=`, so a refused daemon is not
+/// restarted every two seconds.
+pub const EXIT_DOCK_BUSY: u8 = 69;
 
 /// How often the SIGHUP thread looks for a pending signal.
 pub(super) const SIGHUP_POLL: Duration = Duration::from_millis(100);

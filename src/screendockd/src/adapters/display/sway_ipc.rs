@@ -13,7 +13,8 @@ use super::types::{
     RawOutput, RawResult, SwayIpc, SwayOutput, IPC_GET_OUTPUTS, IPC_MAGIC, IPC_MAX_PAYLOAD,
     IPC_RUN_COMMAND, IPC_SUBSCRIBE, IPC_TIMEOUT,
 };
-use crate::ports::display::{OutputFacts, OutputId, Rect, VdisplayError};
+use crate::ports::display::{OutputFacts, OutputId, VdisplayError};
+use screendock_link::ports::frame_source::Rect;
 
 fn connection_err(e: impl std::fmt::Display) -> VdisplayError {
     VdisplayError::Connection(format!("sway ipc: {e}"))

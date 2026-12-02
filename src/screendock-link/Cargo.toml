@@ -1,0 +1,44 @@
+[package]
+name = "screendock-link"
+version.workspace = true
+edition.workspace = true
+description = "Dock side of the unofficial ScreenDock driver: wire protocol, session, hidraw transport, encoders, control protocol and the video pipeline. Not affiliated with or endorsed by CableTime."
+license.workspace = true
+
+[dependencies]
+# Typed error enums in the transport, protocol and pipeline modules derive via thiserror.
+thiserror = { workspace = true }
+# utils/types.rs: the config sections deserialize from the daemon's config file.
+serde = { workspace = true }
+# protocol/heartbeat.rs, protocol/control.rs and the session: the JSON-RPC messages.
+serde_json = { workspace = true }
+# utils/logging.rs: tracing events everywhere, one subscriber setup.
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+# adapters/transport/edid_cache.rs: the per-user cache directory.
+dirs = { workspace = true }
+# ports/frame_source.rs: Frame::write_png.
+png = { workspace = true }
+# H.264 encoding (feature `encode-ffmpeg`): libx264 through libavcodec. Needs libavcodec,
+# libavformat, libavutil, libswscale and libavdevice development files plus clang at build time.
+ffmpeg-next = { workspace = true, optional = true }
+
+# The hidraw transport polls and locks its descriptor; utils/host.rs reads the host name.
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true }
+
+[features]
+default = []
+encode-ffmpeg = ["dep:ffmpeg-next"]
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[[test]]
+name = "protocol"
+path = "tests/protocol/main.rs"
+
+[[test]]
+name = "encode"
+path = "tests/encode/main.rs"
+required-features = ["encode-ffmpeg"]

@@ -44,22 +44,26 @@ step() { # step <command...>
 
 if grep -qs '^\[workspace\]' Cargo.toml; then
     pkg=(-p screendockd)
+    link=(-p screendock-link)
     all=(--workspace)
-    both=(--features screendockd/encode-ffmpeg,screendockd/capture-wayland)
+    both=(--features screendockd/encode-ffmpeg,screendockd/capture-wayland,screendock-link/encode-ffmpeg)
 else
     pkg=()
+    link=()
     all=()
     both=(--features encode-ffmpeg,capture-wayland)
 fi
 
 step cargo fmt --all --check
 step cargo clippy "${all[@]}" --all-targets -- -D warnings
+step cargo clippy "${link[@]}" --all-targets --features encode-ffmpeg -- -D warnings
 step cargo clippy "${pkg[@]}" --all-targets --no-default-features -- -D warnings
 step cargo clippy "${pkg[@]}" --all-targets --features encode-ffmpeg -- -D warnings
 step cargo clippy "${pkg[@]}" --all-targets --features capture-wayland -- -D warnings
 step cargo clippy "${pkg[@]}" --all-targets --features encode-ffmpeg,capture-wayland -- -D warnings
 step cargo test "${all[@]}"
 step cargo test "${all[@]}" "${both[@]}"
+step cargo build "${link[@]}"
 step cargo build "${pkg[@]}" --no-default-features
 step cargo build --release "${pkg[@]}" --features encode-ffmpeg,capture-wayland
 step "$here/check-layers.sh"

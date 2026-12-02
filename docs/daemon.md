@@ -1,6 +1,10 @@
 # Daemon
 
-`screendockd run` is the daemon: it opens the dock's two hidraw nodes, runs the MI_00 session (heartbeat, reader and handshake), and captures, encodes, frames and writes video to MI_01 once the session allows it. Source: `src/screendockd/src/pipeline/dock.rs` and the `run` subcommand in `src/cli/run.rs`.
+`screendockd run` is the daemon: it opens the dock's two hidraw nodes, runs the MI_00 session (heartbeat, reader and handshake), and captures, encodes, frames and writes video to MI_01 once the session allows it. Source: `src/screendock-link/src/pipeline/dock.rs` and the `run` subcommand in `src/screendockd/src/cli/run.rs`.
+
+## Dock lock
+
+The dock is held with an advisory exclusive `flock` taken when the hidraw node is opened. A second process that opens the same node gets `TransportError::Busy` and exits with status 69. The lock belongs to the open file and is released when the last handle is dropped or the process ends. Both systemd units set `RestartPreventExitStatus=69`, so a unit that lost the race stays failed until the next plug or a manual start instead of restarting in a loop.
 
 Status: requires on-device validation. The loop is tested against regular files standing in for the nodes, a simulated dock, a real Xvfb display and the prerecorded test encoder. See [hardware-validation.md](hardware-validation.md) for the on-device procedure.
 
@@ -71,5 +75,5 @@ The same geometry sets the libx264 output size (the capture is scaled to it by t
 
 ## Tests
 
-- Unit tests in `pipeline/dock.rs` use a synthetic capture backend, the prerecorded encoder and loopback files: message order and header size, heartbeat content, recovery from capture errors, giving up after too many, persistent write errors, a fatal startup heartbeat failure and rejected swapped handles. Session behavior is tested in `core/session/tests.rs` and `tests/session/dock.rs` against a simulated dock: message bytes, handshake order, bounded waits, loss and redo, and that no video precedes the sink.
+- Unit tests in `src/screendock-link/src/pipeline/dock.rs` use a synthetic capture backend, the prerecorded encoder and loopback files: message order and header size, heartbeat content, recovery from capture errors, giving up after too many, persistent write errors, a fatal startup heartbeat failure and rejected swapped handles. Session behavior is tested in `tests/session/handshake.rs` and `tests/session/dock.rs` of `screendockd` against a simulated dock: message bytes, handshake order, bounded waits, loss and redo, and that no video precedes the sink. `tests/e2e/dock_lock.rs` runs a second daemon on a node that is already locked and checks exit status 69.
 - `tests/e2e/daemon_xvfb.rs` runs the real binary against Xvfb with the prerecorded encoder and files for the nodes: it checks the video messages byte for byte against the source stream, the heartbeat, a clean exit on SIGTERM and on SIGINT, and a nonzero exit with no video written when a node cannot be opened.

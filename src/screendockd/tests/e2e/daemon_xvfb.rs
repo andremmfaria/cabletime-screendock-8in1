@@ -11,9 +11,9 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::support::{require_xvfb, Painter, HEIGHT, WIDTH};
-use screendockd::adapters::transport::hidraw::HidrawHandle;
-use screendockd::protocol::annexb::messages_from_annexb;
-use screendockd::protocol::framing::{
+use screendock_link::adapters::transport::hidraw::HidrawHandle;
+use screendock_link::protocol::annexb::messages_from_annexb;
+use screendock_link::protocol::framing::{
     ParsedMessage, PictureSize, ReportId, CONTINUATION_CHUNK_PAYLOAD_MAX, FIRST_CHUNK_PAYLOAD_MAX,
     REPORT_SIZE,
 };

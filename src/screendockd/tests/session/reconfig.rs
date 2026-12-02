@@ -6,26 +6,25 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use screendock_link::adapters::encode::prerecorded::PrerecordedEncoder;
+use screendock_link::core::session::{Session, SessionError, SessionSettings, SessionState};
+use screendock_link::pipeline::dock::run;
+use screendock_link::pipeline::{
+    EncoderBuilder, PipelineError, PipelineKnobs, PipelineParams, PipelineReport, PipelineState,
+};
+use screendock_link::ports::encode::{
+    EncodeError, Encoder, EncoderSettings, RateSettings, VideoMessage,
+};
+use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget, Frame, PixelFormat};
+use screendock_link::protocol::control::{ControlRequest, ControlResponse};
+use screendock_link::protocol::display::{DisplayGeometry, Orientation};
+use screendock_link::protocol::framing::{MessageBuilder, PictureSize};
 use screendockd::adapters::capture::source::CaptureSource;
-use screendockd::adapters::encode::prerecorded::PrerecordedEncoder;
 use screendockd::app::pipeline::EncoderPipeline;
 use screendockd::app::supervisor::Supervisor;
 use screendockd::core::reconfig::LiveSettings;
-use screendockd::core::session::{Session, SessionError, SessionSettings, SessionState};
-use screendockd::pipeline::dock::run;
-use screendockd::pipeline::{
-    EncoderBuilder, PipelineError, PipelineKnobs, PipelineParams, PipelineReport, PipelineState,
-};
-use screendockd::ports::capture::{
-    CaptureArea, CaptureBackend, CaptureError, CaptureTarget, Frame, PixelFormat,
-};
+use screendockd::ports::capture::{CaptureBackend, CaptureError};
 use screendockd::ports::command::Command;
-use screendockd::ports::encode::{
-    EncodeError, Encoder, EncoderSettings, RateSettings, VideoMessage,
-};
-use screendockd::protocol::control::{ControlRequest, ControlResponse};
-use screendockd::protocol::display::{DisplayGeometry, Orientation};
-use screendockd::protocol::framing::{MessageBuilder, PictureSize};
 use screendockd::testing::fake_dock::{FakeDock, FakeDockConfig};
 use screendockd::utils::config::load_from_path;
 
@@ -81,7 +80,7 @@ fn stream() -> PrerecordedEncoder {
         fps: 25,
         keyframe_interval: 50,
         bitrate_kbps: 4000,
-        preset: screendockd::utils::config::X264Preset::Ultrafast,
+        preset: screendock_link::utils::config::X264Preset::Ultrafast,
         zerolatency: true,
         vbv_buffer_ms: 100,
     };

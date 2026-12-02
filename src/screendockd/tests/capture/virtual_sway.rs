@@ -6,15 +6,16 @@
 //! pixel checks read the output back with `grim`.
 
 use crate::support::{require_sway, shipped_settings, SwayHeadless};
+use screendock_link::ports::frame_source::CaptureArea;
+use screendock_link::ports::frame_source::Rect;
 use screendockd::adapters::display::{SystemDisplayProvider, WlrootsHeadlessDisplay};
 use screendockd::app::monitor::MonitorManager;
 use screendockd::core::display_policy::{decide, DisplayDecision};
 use screendockd::core::reconfig::{
     plan_change_with, LiveSettings, PlanOptions, ReconfigPlan, SettingsPatch,
 };
-use screendockd::ports::capture::CaptureArea;
 use screendockd::ports::display::{
-    DisplayProvider, DisplayServer, ExtendBackend, MonitorName, MonitorSpec, Rect, VirtualDisplay,
+    DisplayProvider, DisplayServer, ExtendBackend, MonitorName, MonitorSpec, VirtualDisplay,
 };
 use screendockd::utils::config::VirtualDisplayConfig;
 use screendockd::utils::types::DisplayMode;

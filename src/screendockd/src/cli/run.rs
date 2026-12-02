@@ -12,25 +12,28 @@ use signal_hook::iterator::Signals;
 
 use crate::adapters::capture::source::CaptureSource;
 use crate::adapters::capture::{create_backend, create_backend_at, WatchedSource};
-use crate::adapters::control::{socket_path, ControlServer};
 use crate::adapters::display::SystemDisplayProvider;
-use crate::adapters::encode::create_encoder;
-use crate::adapters::transport::edid_cache::{default_path as edid_cache_path, FileEdidStore};
-use crate::adapters::transport::hidraw::HidrawHandle;
 use crate::app::monitor::{MonitorManager, MonitorPipeline};
 use crate::app::pipeline::EncoderPipeline;
 use crate::app::supervisor::{PipelineHandle, ReloadFn, Supervisor};
 use crate::core::reconfig::LiveSettings;
-use crate::pipeline::dock;
-use crate::pipeline::{
-    EncoderBuilder, PipelineKnobs, PipelineParams, PipelineState, DEFAULT_MAX_CONSECUTIVE_ERRORS,
-};
-use crate::ports::capture::{CaptureArea, CaptureError, CaptureTarget};
+use crate::ports::capture::CaptureError;
 use crate::ports::command::Command;
-use crate::ports::control::ControlCall;
-use crate::ports::encode::EncoderSettings;
 use crate::utils::config::Config;
 use crate::utils::types::FallbackPolicy;
+use screendock_link::adapters::control::{socket_path, ControlServer};
+use screendock_link::adapters::encode::create_encoder;
+use screendock_link::adapters::transport::edid_cache::{
+    default_path as edid_cache_path, FileEdidStore,
+};
+use screendock_link::adapters::transport::hidraw::HidrawHandle;
+use screendock_link::pipeline::dock;
+use screendock_link::pipeline::{
+    EncoderBuilder, PipelineKnobs, PipelineParams, PipelineState, DEFAULT_MAX_CONSECUTIVE_ERRORS,
+};
+use screendock_link::ports::control::ControlCall;
+use screendock_link::ports::encode::EncoderSettings;
+use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget};
 
 use super::support::{
     device_ids, geometry, load_config, resolve_nodes, session_settings, shutdown_flag,
@@ -108,7 +111,8 @@ pub(super) fn run(args: RunArgs, config: &Config, config_path: Option<&PathBuf>)
     );
     pipeline.configure_display(
         edid_cache_path().map(|path| {
-            Arc::new(FileEdidStore::new(path)) as Arc<dyn crate::ports::transport::EdidStore>
+            Arc::new(FileEdidStore::new(path))
+                as Arc<dyn screendock_link::ports::transport::EdidStore>
         }),
         config.virtual_display.edid,
         (geometry.width().0 as u16, geometry.height().0 as u16),

@@ -7,7 +7,8 @@ use std::path::Path;
 use super::types::{
     RectSource, SwayIpc, SwayOutputEvents, WatchTarget, HEADER_LEN, IPC_MAGIC, IPC_MAX_PAYLOAD,
 };
-use crate::ports::display::{Rect, VdisplayError};
+use crate::ports::display::VdisplayError;
+use screendock_link::ports::frame_source::Rect;
 
 fn connection_err(e: impl std::fmt::Display) -> VdisplayError {
     VdisplayError::Connection(format!("sway ipc: {e}"))

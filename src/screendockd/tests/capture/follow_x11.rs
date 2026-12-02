@@ -6,10 +6,10 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
 use crate::support::{require_xorg, xrandr, XorgDummy};
+use screendock_link::ports::frame_source::Rect;
 use screendockd::adapters::display::{x11_facts, RecoveryStore, SystemDisplayProvider};
 use screendockd::ports::display::{
-    DisplayEvent, DisplayProvider, ExtendBackend, MonitorName, MonitorSpec, Rect, VirtualMonitor,
-    X11Tier,
+    DisplayEvent, DisplayProvider, ExtendBackend, MonitorName, MonitorSpec, VirtualMonitor, X11Tier,
 };
 
 const NAME: &str = "HDMI Extender";

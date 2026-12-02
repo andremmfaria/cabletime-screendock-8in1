@@ -13,9 +13,9 @@ use std::time::{Duration, Instant};
 
 use super::types::STOP_POLL_SLICE;
 pub use super::types::{HeartbeatError, HeartbeatStats};
-use crate::ports::transport::DockTransport;
-use crate::protocol::framing::ReportId;
-use crate::protocol::heartbeat::{heartbeat_message, SessionId};
+use screendock_link::ports::transport::DockTransport;
+use screendock_link::protocol::framing::ReportId;
+use screendock_link::protocol::heartbeat::{heartbeat_message, SessionId};
 
 /// Sends a heartbeat with a constant `session_id` on `handle` every `interval`, starting
 /// immediately.
@@ -66,7 +66,7 @@ pub fn run_heartbeat_loop(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::adapters::transport::hidraw::HidrawHandle;
+    use screendock_link::adapters::transport::hidraw::HidrawHandle;
     use std::fs::OpenOptions;
     use std::io::{Seek, SeekFrom};
 

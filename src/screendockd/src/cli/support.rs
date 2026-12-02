@@ -8,11 +8,14 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 
-use crate::adapters::transport::discovery::{discover_configured, DeviceIds, Mi00Path, Mi01Path};
-use crate::core::session::SessionSettings;
-use crate::protocol::display::DisplayGeometry;
-use crate::protocol::framing::PictureSize;
-use crate::utils::config::{self, Config};
+use crate::utils::config;
+use crate::utils::config::Config;
+use screendock_link::adapters::transport::discovery::{
+    discover_configured, DeviceIds, Mi00Path, Mi01Path,
+};
+use screendock_link::core::session::SessionSettings;
+use screendock_link::protocol::display::DisplayGeometry;
+use screendock_link::protocol::framing::PictureSize;
 
 #[cfg(feature = "tools")]
 use super::types::StreamArgs;
@@ -57,8 +60,8 @@ pub(super) fn resolve_nodes(
 /// Messages from `--h264-file`, or the synthetic keyframe bundle plus 17-chunk inter-frame.
 #[cfg(feature = "tools")]
 pub(super) fn load_messages(stream: &StreamArgs) -> Result<Vec<Vec<u8>>> {
-    use crate::protocol::annexb::messages_from_annexb;
     use crate::tools::validation::{synthetic_interframe, synthetic_keyframe_bundle};
+    use screendock_link::protocol::annexb::messages_from_annexb;
 
     match &stream.h264_file {
         Some(path) => {

@@ -9,12 +9,12 @@
 use std::ops::Deref;
 use std::time::{Duration, Instant};
 
+use screendock_link::pipeline::PipelineReport;
+use screendock_link::ports::frame_source::CaptureArea;
+use screendock_link::ports::frame_source::Rect;
+use screendock_link::protocol::control::{ControlRequest, ControlResponse};
+use screendock_link::protocol::framing::PictureSize;
 use screendockd::adapters::display::{RecoveryStore, SystemDisplayProvider};
-use screendockd::pipeline::PipelineReport;
-use screendockd::ports::capture::CaptureArea;
-use screendockd::ports::display::Rect;
-use screendockd::protocol::control::{ControlRequest, ControlResponse};
-use screendockd::protocol::framing::PictureSize;
 use screendockd::testing::fake_dock::FakeDock;
 
 use crate::follow_rig::{rig_with, wait_for, Rig};

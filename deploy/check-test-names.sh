@@ -29,8 +29,8 @@ fail=0
 
 if grep -qs '^\[workspace\]' Cargo.toml; then
     all=(--workspace)
-    both=(--features screendockd/encode-ffmpeg,screendockd/capture-wayland)
-    none=(-p screendockd --no-default-features)
+    both=(--features screendockd/encode-ffmpeg,screendockd/capture-wayland,screendock-link/encode-ffmpeg)
+    none=(--no-default-features)
 else
     all=()
     both=(--features encode-ffmpeg,capture-wayland)

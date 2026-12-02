@@ -7,27 +7,26 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use screendock_link::adapters::encode::prerecorded::PrerecordedEncoder;
+use screendock_link::core::session::SessionSettings;
+use screendock_link::pipeline::dock::run;
+use screendock_link::pipeline::{
+    EncoderBuilder, PipelineError, PipelineKnobs, PipelineParams, PipelineReport, PipelineState,
+};
+use screendock_link::ports::encode::{
+    EncodeError, Encoder, EncoderSettings, RateSettings, VideoMessage,
+};
+use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget, Frame, PixelFormat};
+use screendock_link::protocol::control::{ControlRequest, ControlResponse};
+use screendock_link::protocol::framing::PictureSize;
 use screendockd::adapters::capture::source::CaptureSource;
 use screendockd::adapters::display::SystemDisplayProvider;
-use screendockd::adapters::encode::prerecorded::PrerecordedEncoder;
 use screendockd::app::monitor::{MonitorManager, MonitorPipeline};
 use screendockd::app::pipeline::EncoderPipeline;
 use screendockd::app::supervisor::Supervisor;
 use screendockd::core::reconfig::LiveSettings;
-use screendockd::core::session::SessionSettings;
-use screendockd::pipeline::dock::run;
-use screendockd::pipeline::{
-    EncoderBuilder, PipelineError, PipelineKnobs, PipelineParams, PipelineReport, PipelineState,
-};
-use screendockd::ports::capture::{
-    CaptureArea, CaptureBackend, CaptureError, CaptureTarget, Frame, PixelFormat,
-};
+use screendockd::ports::capture::{CaptureBackend, CaptureError};
 use screendockd::ports::command::Command;
-use screendockd::ports::encode::{
-    EncodeError, Encoder, EncoderSettings, RateSettings, VideoMessage,
-};
-use screendockd::protocol::control::{ControlRequest, ControlResponse};
-use screendockd::protocol::framing::PictureSize;
 use screendockd::testing::fake_dock::{FakeDock, FakeDockConfig};
 use screendockd::utils::config::load_from_path;
 use screendockd::utils::types::DisplayMode;

@@ -64,6 +64,25 @@ jobs:
       - name: Build without default features
         run: cargo build -p screendockd --no-default-features
 
+      # The link crate has to build for hosts without a screen capture stack: its dependency
+      # tree holds none of the Linux only crates, and libc only through the unix tables.
+      - name: Check the link crate dependency tree
+        run: |
+          for target in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
+            tree=$(cargo tree -p screendock-link -e normal --all-features --target "$target" -f '{p}')
+            if echo "$tree" | grep -E '(x11rb|rustix|memmap2|signal-hook|zbus|pipewire|ashpd) v'; then
+              echo "the link crate pulls a Linux only crate for $target"
+              exit 1
+            fi
+          done
+          if cargo tree -p screendock-link -e normal --target x86_64-pc-windows-msvc -f '{p}' | grep -E '(^| )libc v'; then
+            echo "the link crate pulls libc for Windows"
+            exit 1
+          fi
+
+      - name: Build the link crate alone
+        run: cargo build -p screendock-link
+
       # The testing feature is enabled only through the dev-dependency, so a shipped build
       # must not list it.
       - name: Check the shipped feature graph
@@ -129,6 +148,9 @@ jobs:
           libx264-dev libpipewire-0.3-dev libspa-0.2-dev clang pkg-config ffmpeg xvfb xorg
           xserver-xorg-video-dummy x11-xserver-utils
 
+      - name: Lint the link crate with encode-ffmpeg feature
+        run: cargo clippy -p screendock-link --all-targets --features encode-ffmpeg -- -D warnings
+
       - name: Lint with encode-ffmpeg feature
         run: cargo clippy -p screendockd --all-targets --features encode-ffmpeg -- -D warnings
 
@@ -137,7 +159,7 @@ jobs:
 
       # SCREENDOCK_REQUIRE_FFMPEG makes a missing ffmpeg binary a failure instead of a skip.
       - name: Test with encode-ffmpeg feature
-        run: cargo test --workspace --features screendockd/encode-ffmpeg --verbose
+        run: cargo test --workspace --features screendockd/encode-ffmpeg,screendock-link/encode-ffmpeg --verbose
         env:
           SCREENDOCK_REQUIRE_XVFB: "1"
           SCREENDOCK_REQUIRE_FFMPEG: "1"

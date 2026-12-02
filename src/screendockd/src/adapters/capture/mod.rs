@@ -13,8 +13,10 @@ pub mod wayland_portal;
 pub mod x11_shm;
 
 pub use self::types::{BackendKind, SessionType, WatchedSource};
-use crate::ports::capture::{CaptureArea, CaptureBackend, CaptureError};
-use crate::utils::config::{CaptureBackendChoice, CaptureConfig, DisplayConfig};
+use crate::ports::capture::{CaptureBackend, CaptureError};
+use crate::utils::config::{CaptureBackendChoice, CaptureConfig};
+use screendock_link::ports::frame_source::CaptureArea;
+use screendock_link::utils::config::DisplayConfig;
 
 /// Classifies the session from environment values read through `get`. `$XDG_SESSION_TYPE` wins
 /// when it names `x11` or `wayland`; otherwise `$WAYLAND_DISPLAY` is checked before `$DISPLAY`

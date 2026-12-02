@@ -1,6 +1,6 @@
 //! Argument groups shared by several subcommands.
 
-use crate::adapters::encode::EncoderKind;
+use screendock_link::adapters::encode::EncoderKind;
 
 use super::types::EncoderArgs;
 

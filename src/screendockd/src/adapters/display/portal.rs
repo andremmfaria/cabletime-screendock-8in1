@@ -18,7 +18,8 @@ use super::types::{
     PortalMonitor, PortalRequest, PortalSource, PortalVirtualDisplay, TokenStore,
     DEFAULT_PORTAL_TIMEOUT, MAX_TOKEN_LEN, TOKEN_FILE,
 };
-use crate::ports::display::{MonitorSpec, Rect, VdisplayError, VirtualDisplay, VirtualMonitor};
+use crate::ports::display::{MonitorSpec, VdisplayError, VirtualDisplay, VirtualMonitor};
+use screendock_link::ports::frame_source::Rect;
 
 impl TokenStore {
     pub fn new(path: impl Into<PathBuf>) -> Self {

@@ -20,11 +20,11 @@ pub use super::types::{
     REFERENCE_MS_PER_CHUNK, SYNTHETIC_INTERFRAME_LEN, SYNTHETIC_KEYFRAME_LEN,
 };
 use super::types::{VideoOutcome, SLEEP_SLICE};
-use crate::core::session::{Session, SessionHandle};
-use crate::ports::transport::DockTransport;
-use crate::protocol::framing::{MessageBuilder, PictureSize, ReportId};
-use crate::protocol::heartbeat::SessionId;
 use crate::tools::heartbeat_loop::run_heartbeat_loop;
+use screendock_link::core::session::{Session, SessionHandle};
+use screendock_link::ports::transport::DockTransport;
+use screendock_link::protocol::framing::{MessageBuilder, PictureSize, ReportId};
+use screendock_link::protocol::heartbeat::SessionId;
 
 /// Waits until `session` is armed for video, for at most `limit`.
 pub fn wait_until_armed(session: &SessionHandle, limit: Duration) -> Result<(), ValidationError> {
@@ -412,9 +412,9 @@ pub fn run_isolate(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::adapters::transport::hidraw::HidrawHandle;
-    use crate::core::session::SessionSettings;
-    use crate::protocol::framing::parse_chunks;
+    use screendock_link::adapters::transport::hidraw::HidrawHandle;
+    use screendock_link::core::session::SessionSettings;
+    use screendock_link::protocol::framing::parse_chunks;
     use std::fs::{File, OpenOptions};
     use std::io::{Read, Seek, SeekFrom};
 

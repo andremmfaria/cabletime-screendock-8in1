@@ -20,9 +20,11 @@ use x11rb::protocol::xproto::Window;
 use x11rb::rust_connection::RustConnection;
 
 #[cfg(feature = "capture-wayland")]
-use crate::ports::capture::{CaptureError, Frame};
+use crate::ports::capture::CaptureError;
 use crate::ports::command::Command;
-use crate::ports::frame_source::{CaptureArea, FrameSource};
+#[cfg(feature = "capture-wayland")]
+use screendock_link::ports::frame_source::Frame;
+use screendock_link::ports::frame_source::{CaptureArea, FrameSource};
 
 /// Kind of graphical session the daemon runs in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

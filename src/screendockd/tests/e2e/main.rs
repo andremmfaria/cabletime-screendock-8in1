@@ -1,5 +1,6 @@
 mod control_socket;
 mod daemon_xvfb;
+mod dock_lock;
 mod follow_rig;
 mod follow_sway;
 mod follow_xorg;

@@ -3,13 +3,15 @@
 //! from it match what `xrandr` reports.
 
 use crate::support::{require_xorg, xrandr, Painter, XorgDummy};
+use screendock_link::ports::frame_source::Rect;
+use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget};
 use screendockd::adapters::capture::x11_shm::X11ShmCapture;
 use screendockd::adapters::display::{
     recover, x11_facts, RecoveryOutcome, RecoveryStore, SystemDisplayProvider,
 };
-use screendockd::ports::capture::{CaptureArea, CaptureBackend, CaptureTarget};
+use screendockd::ports::capture::CaptureBackend;
 use screendockd::ports::display::{
-    DisplayProvider, DisplayServer, ExtendBackend, MonitorName, MonitorSpec, OutputId, Rect,
+    DisplayProvider, DisplayServer, ExtendBackend, MonitorName, MonitorSpec, OutputId,
     VirtualMonitor, X11Tier,
 };
 

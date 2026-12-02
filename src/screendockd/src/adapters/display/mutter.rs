@@ -14,7 +14,8 @@ use std::time::Duration;
 pub use super::types::{
     MutterCalls, MutterConnector, MutterMonitor, MutterVirtualDisplay, DEFAULT_MUTTER_TIMEOUT,
 };
-use crate::ports::display::{MonitorSpec, Rect, VdisplayError, VirtualDisplay, VirtualMonitor};
+use crate::ports::display::{MonitorSpec, VdisplayError, VirtualDisplay, VirtualMonitor};
+use screendock_link::ports::frame_source::Rect;
 
 impl MutterVirtualDisplay {
     pub fn new(connector: Arc<dyn MutterConnector>) -> Self {
@@ -274,7 +275,8 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::ports::display::{MonitorName, Rect};
+    use crate::ports::display::MonitorName;
+    use screendock_link::ports::frame_source::Rect;
 
     type Log = Arc<Mutex<Vec<String>>>;
 

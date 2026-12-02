@@ -6,16 +6,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use screendockd::adapters::encode::prerecorded::PrerecordedEncoder;
-use screendockd::core::session::SessionSettings;
-use screendockd::pipeline::dock::run;
-use screendockd::pipeline::{PipelineKnobs, PipelineParams, PipelineReport, PipelineState};
-use screendockd::ports::encode::EncoderSettings;
-use screendockd::ports::frame_source::{Frame, FrameError, FrameSource, PixelFormat};
-use screendockd::ports::transport::EdidStore;
-use screendockd::protocol::display::{DisplayGeometry, Orientation};
+use screendock_link::adapters::encode::prerecorded::PrerecordedEncoder;
+use screendock_link::core::session::SessionSettings;
+use screendock_link::pipeline::dock::run;
+use screendock_link::pipeline::{PipelineKnobs, PipelineParams, PipelineReport, PipelineState};
+use screendock_link::ports::encode::EncoderSettings;
+use screendock_link::ports::frame_source::{Frame, FrameError, FrameSource, PixelFormat};
+use screendock_link::ports::transport::EdidStore;
+use screendock_link::protocol::display::{DisplayGeometry, Orientation};
+use screendock_link::utils::types::EdidSource;
 use screendockd::testing::fake_dock::{FakeDock, FakeDockConfig};
-use screendockd::utils::types::EdidSource;
 
 struct Solid;
 
@@ -39,7 +39,7 @@ fn encoder() -> PrerecordedEncoder {
         fps: 25,
         keyframe_interval: 3,
         bitrate_kbps: 1000,
-        preset: screendockd::utils::config::X264Preset::Ultrafast,
+        preset: screendock_link::utils::config::X264Preset::Ultrafast,
         zerolatency: true,
         vbv_buffer_ms: 200,
     };
@@ -236,7 +236,7 @@ fn lost_session_pauses_video_and_is_redone_without_restarting() {
     assert_eq!(dock.format_violations(), 0);
 }
 
-const DOCK_EDID: &[u8] = include_bytes!("../fixtures/dock_edid.bin");
+const DOCK_EDID: &[u8] = include_bytes!("../../../screendock-link/tests/fixtures/dock_edid.bin");
 
 #[derive(Debug, Default)]
 struct MemoryStore(Mutex<Option<Vec<u8>>>);

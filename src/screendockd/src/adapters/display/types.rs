@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::ports::display::{OutputId, Rect, VdisplayError, X11Tier};
+use crate::ports::display::{OutputId, VdisplayError, X11Tier};
+use screendock_link::ports::frame_source::Rect;
 
 /// The rectangle the daemon expects its monitor to have, shared between the code that changes
 /// the monitor and its watcher. `None` while no rectangle is expected.

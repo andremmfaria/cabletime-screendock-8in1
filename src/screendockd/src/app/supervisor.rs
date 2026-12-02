@@ -25,9 +25,9 @@ use crate::core::reconfig::{
 };
 use crate::ports::command::Command;
 use crate::ports::display::DisplayEvent;
-use crate::protocol::control::{ControlRequest, ControlResponse};
-use crate::protocol::display::Orientation;
 use crate::utils::types::{DisplayMode, Placement};
+use screendock_link::protocol::control::{ControlRequest, ControlResponse};
+use screendock_link::protocol::display::Orientation;
 
 impl<T: PipelineHandle + ?Sized> ReconfigTarget for T {
     fn prepare(&mut self, plan: &ReconfigPlan, settings: &LiveSettings) -> Result<(), String> {
@@ -892,7 +892,7 @@ mod tests {
     /// A pipeline that takes every step and records what it was told about the monitor.
     struct Monitored {
         applied: Applied,
-        observed: Arc<Mutex<Vec<crate::ports::display::Rect>>>,
+        observed: Arc<Mutex<Vec<screendock_link::ports::frame_source::Rect>>>,
         resyncs: Arc<Mutex<u32>>,
     }
 
@@ -920,7 +920,7 @@ mod tests {
             *self.resyncs.lock().unwrap() += 1;
             Ok(())
         }
-        fn observed(&mut self, rect: crate::ports::display::Rect) {
+        fn observed(&mut self, rect: screendock_link::ports::frame_source::Rect) {
             self.observed.lock().unwrap().push(rect);
         }
     }
@@ -928,7 +928,7 @@ mod tests {
     struct Following {
         supervisor: Supervisor,
         applied: Applied,
-        observed: Arc<Mutex<Vec<crate::ports::display::Rect>>>,
+        observed: Arc<Mutex<Vec<screendock_link::ports::frame_source::Rect>>>,
         resyncs: Arc<Mutex<u32>>,
     }
 
@@ -956,7 +956,7 @@ mod tests {
 
     fn changed(x: i32, y: i32, width: u32, height: u32, resized: bool, moved: bool) -> Command {
         Command::Display(DisplayEvent::Changed {
-            rect: crate::ports::display::Rect::new(x, y, width, height),
+            rect: screendock_link::ports::frame_source::Rect::new(x, y, width, height),
             resized,
             moved,
         })

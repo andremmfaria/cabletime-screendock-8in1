@@ -59,42 +59,10 @@ use std::env;
 use std::path::PathBuf;
 
 pub use super::types::{
-    CaptureBackendChoice, CaptureConfig, Config, ConfigError, ControlConfig, DaemonConfig,
-    DeviceConfig, DisplayConfig, DisplayMode, EdidSource, EncodeConfig, FallbackPolicy, Placement,
-    VirtualDisplayConfig, WaylandBackend, X264Preset,
+    CaptureBackendChoice, CaptureConfig, Config, ConfigError, DaemonConfig, DisplayMode,
+    FallbackPolicy, Placement, VirtualDisplayConfig, WaylandBackend,
 };
 use super::types::{CONFIG_DIR_NAME, CONFIG_FILE_NAME, CONFIG_PATH_ENV_VAR, SYSTEM_CONFIG_PATH};
-
-// Encoder settings: the impls of the types the encoder port uses.
-
-impl X264Preset {
-    /// The name libx264 knows the preset by.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Ultrafast => "ultrafast",
-            Self::Superfast => "superfast",
-            Self::Veryfast => "veryfast",
-            Self::Faster => "faster",
-            Self::Fast => "fast",
-            Self::Medium => "medium",
-        }
-    }
-}
-
-impl X264Preset {
-    /// Parses a preset name as written in the config file.
-    pub fn from_name(name: &str) -> Option<Self> {
-        Some(match name {
-            "ultrafast" => Self::Ultrafast,
-            "superfast" => Self::Superfast,
-            "veryfast" => Self::Veryfast,
-            "faster" => Self::Faster,
-            "fast" => Self::Fast,
-            "medium" => Self::Medium,
-            _ => return None,
-        })
-    }
-}
 
 // Virtual monitor settings: the impls of the types only the daemon reads.
 
@@ -224,6 +192,7 @@ pub fn load_from_path(path: &std::path::Path) -> Result<Config, ConfigError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use screendock_link::utils::config::{ControlConfig, EdidSource, EncodeConfig, X264Preset};
 
     /// Loads the real repo-root config/screendock_cfg.toml directly (not via resolution, so
     /// this test doesn't depend on environment state) and asserts on its parsed values,

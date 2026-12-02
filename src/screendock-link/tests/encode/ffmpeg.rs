@@ -9,12 +9,12 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-use screendockd::adapters::encode::ffmpeg::FfmpegEncoder;
-use screendockd::core::keyframe::KeyframeClock;
-use screendockd::ports::capture::{Frame, PixelFormat};
-use screendockd::ports::encode::{Encoder, EncoderSettings, RateSettings, VideoMessage};
-use screendockd::protocol::annexb::split_nals;
-use screendockd::protocol::display::{DisplayGeometry, Orientation};
+use screendock_link::adapters::encode::ffmpeg::FfmpegEncoder;
+use screendock_link::core::keyframe::KeyframeClock;
+use screendock_link::ports::encode::{Encoder, EncoderSettings, RateSettings, VideoMessage};
+use screendock_link::ports::frame_source::{Frame, PixelFormat};
+use screendock_link::protocol::annexb::split_nals;
+use screendock_link::protocol::display::{DisplayGeometry, Orientation};
 
 const SRC_W: u32 = 640;
 const SRC_H: u32 = 480;
@@ -27,7 +27,7 @@ fn settings(width: u32, height: u32, orientation: Orientation) -> EncoderSetting
         fps: 25,
         keyframe_interval: KEYFRAME_INTERVAL,
         bitrate_kbps: 1500,
-        preset: screendockd::utils::config::X264Preset::Ultrafast,
+        preset: screendock_link::utils::config::X264Preset::Ultrafast,
         zerolatency: true,
         vbv_buffer_ms: 200,
     }

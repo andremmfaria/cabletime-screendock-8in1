@@ -12,8 +12,9 @@ use super::sway_ipc::is_valid_output_name;
 use super::types::{MonitorWatcher, SwayIpc, SwayOutputEvents, WatchTarget, OUTPUT_SETTLE};
 pub use super::types::{WlrootsHeadlessDisplay, WlrootsMonitor};
 use crate::ports::display::{
-    DisplayEventSink, MonitorSpec, Rect, VdisplayError, VirtualDisplay, VirtualMonitor,
+    DisplayEventSink, MonitorSpec, VdisplayError, VirtualDisplay, VirtualMonitor,
 };
+use screendock_link::ports::frame_source::Rect;
 
 impl WlrootsHeadlessDisplay {
     /// A display that talks to the sway whose IPC socket is at `socket`.

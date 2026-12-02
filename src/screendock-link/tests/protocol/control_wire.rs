@@ -1,6 +1,6 @@
 //! The control wire format as an outside consumer sees it: exact lines, strictness and caps.
 
-use screendockd::protocol::control::{
+use screendock_link::protocol::control::{
     ControlRequest, ControlResponse, MAX_REQUEST_LINE, MAX_RESPONSE_LINE,
 };
 

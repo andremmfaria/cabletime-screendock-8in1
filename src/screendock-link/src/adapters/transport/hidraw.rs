@@ -29,6 +29,33 @@ use crate::protocol::framing::{
     CONTINUATION_CHUNK_PAYLOAD_MAX, FIRST_CHUNK_PAYLOAD_MAX, HEADER_SIZE, REPORT_SIZE,
 };
 
+/// Takes a non-blocking advisory exclusive `flock` on `file`.
+fn lock_exclusive(file: &File, path: &Path) -> Result<(), TransportError> {
+    use std::os::fd::AsRawFd;
+    loop {
+        // SAFETY: the descriptor is open for the whole call; `flock` reads no memory.
+        let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+        if rc == 0 {
+            return Ok(());
+        }
+        let err = io::Error::last_os_error();
+        match err.kind() {
+            io::ErrorKind::Interrupted => continue,
+            io::ErrorKind::WouldBlock => {
+                return Err(TransportError::Busy {
+                    path: path.to_path_buf(),
+                })
+            }
+            _ => {
+                return Err(TransportError::Open {
+                    path: path.to_path_buf(),
+                    source: err,
+                })
+            }
+        }
+    }
+}
+
 impl HidrawHandle {
     /// Opens the resolved MI_00 node (control/heartbeat channel).
     pub fn open_mi00(path: &Mi00Path) -> Result<Self, TransportError> {
@@ -40,6 +67,11 @@ impl HidrawHandle {
         Self::open(path.as_path(), ReportId::Video)
     }
 
+    /// Opens a node and takes the advisory exclusive lock on it, so a second program that opens
+    /// the same node gets [`TransportError::Busy`] instead of sharing it. The lock belongs to
+    /// the open file description: it is released when the last handle (this one and its
+    /// clones) is dropped or the process ends, so there is no unlock code.
+    /// [`from_file`](Self::from_file) takes no lock.
     fn open(path: &Path, channel: ReportId) -> Result<Self, TransportError> {
         let file = OpenOptions::new()
             .read(true)
@@ -49,6 +81,7 @@ impl HidrawHandle {
                 path: path.to_path_buf(),
                 source,
             })?;
+        lock_exclusive(&file, path)?;
         Ok(Self { file, channel })
     }
 
@@ -99,10 +132,10 @@ impl HidrawHandle {
         self.read_chunk(0)
     }
 
-    /// Test-only access to the underlying file, for rewinding a loopback file between a write
-    /// and the matching read.
-    #[cfg(test)]
-    pub(crate) fn file_for_test(&mut self) -> &mut File {
+    /// Access to the underlying file for the tests of this crate and of the programs built on it:
+    /// they rewind a loopback file between a write and the matching read. Not part of the API.
+    #[doc(hidden)]
+    pub fn file_for_test(&mut self) -> &mut File {
         &mut self.file
     }
 
@@ -350,5 +383,42 @@ mod tests {
         let err = HidrawHandle::open_mi01(&Mi01Path::new(PathBuf::from("/nonexistent/hidraw9")))
             .unwrap_err();
         assert!(matches!(err, TransportError::Open { .. }));
+    }
+
+    fn node_in(dir: &tempfile::TempDir) -> Mi01Path {
+        let (_file, path) = scratch_file(dir);
+        Mi01Path::new(path)
+    }
+
+    #[test]
+    fn a_second_open_of_a_held_node_reports_it_busy() {
+        let dir = tempfile::tempdir().unwrap();
+        let node = node_in(&dir);
+        let _first = HidrawHandle::open_mi01(&node).unwrap();
+        let err = HidrawHandle::open_mi01(&node).unwrap_err();
+        assert!(matches!(err, TransportError::Busy { .. }), "{err}");
+    }
+
+    #[test]
+    fn the_lock_is_released_when_the_last_handle_is_dropped() {
+        let dir = tempfile::tempdir().unwrap();
+        let node = node_in(&dir);
+        let first = HidrawHandle::open_mi01(&node).unwrap();
+        let clone = first.try_clone().unwrap();
+        drop(first);
+        assert!(matches!(
+            HidrawHandle::open_mi01(&node),
+            Err(TransportError::Busy { .. })
+        ));
+        drop(clone);
+        HidrawHandle::open_mi01(&node).unwrap();
+    }
+
+    #[test]
+    fn a_handle_made_from_a_file_takes_no_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let (file, path) = scratch_file(&dir);
+        let _standin = HidrawHandle::from_file(file, ReportId::Video);
+        HidrawHandle::open_mi01(&Mi01Path::new(path)).unwrap();
     }
 }

@@ -9,7 +9,8 @@ use super::facts::connect;
 use super::types::{
     RandrBackend, RectSource, ScreenSize, WatchTarget, XRandr, H_BLANK, REFRESH_HZ, V_BLANK,
 };
-use crate::ports::display::{OutputId, Rect, VdisplayError};
+use crate::ports::display::{OutputId, VdisplayError};
+use screendock_link::ports::frame_source::Rect;
 
 fn request_err(e: impl std::fmt::Display) -> VdisplayError {
     VdisplayError::Request(e.to_string())

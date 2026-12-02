@@ -22,9 +22,9 @@ use serde_json::Value;
 
 use super::types::{DockState, Inner, SinkEffect};
 pub use super::types::{FakeDock, FakeDockConfig, StartedReply, VideoStats};
-use crate::adapters::transport::hidraw::HidrawHandle;
-use crate::protocol::framing::{frame_message, PictureSize, ReportId, REPORT_SIZE};
-use crate::protocol::inbound::InboundAssembler;
+use screendock_link::adapters::transport::hidraw::HidrawHandle;
+use screendock_link::protocol::framing::{frame_message, PictureSize, ReportId, REPORT_SIZE};
+use screendock_link::protocol::inbound::InboundAssembler;
 
 impl FakeDockConfig {
     /// A freshly plugged dock: announces ready, answers everything.

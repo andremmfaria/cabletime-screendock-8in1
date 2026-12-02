@@ -7,11 +7,10 @@
 use std::process::Command;
 
 use crate::support::{require_xvfb, Painter, HEIGHT, WIDTH};
+use screendock_link::ports::frame_source::Rect;
+use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget, PixelFormat};
 use screendockd::adapters::capture::x11_shm::X11ShmCapture;
-use screendockd::ports::capture::{
-    CaptureArea, CaptureBackend, CaptureError, CaptureTarget, PixelFormat,
-};
-use screendockd::ports::display::Rect;
+use screendockd::ports::capture::{CaptureBackend, CaptureError};
 
 #[test]
 fn captures_painted_regions_with_exact_pixels() {

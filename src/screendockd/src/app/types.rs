@@ -5,11 +5,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::core::reconfig::{LiveSettings, PlanOptions, ReconfigAction, ReconfigPlan};
-use crate::pipeline::PipelineState;
 use crate::ports::command::Command;
-use crate::ports::display::{DisplayProvider, Rect, VirtualMonitor};
-use crate::ports::frame_source::CaptureArea;
+use crate::ports::display::{DisplayProvider, VirtualMonitor};
 use crate::utils::types::VirtualDisplayConfig;
+use screendock_link::pipeline::PipelineState;
+use screendock_link::ports::frame_source::CaptureArea;
+use screendock_link::ports::frame_source::Rect;
 
 /// Produces the settings the config file holds now, or the reason it cannot.
 pub type ReloadFn = Box<dyn FnMut() -> Result<LiveSettings, String> + Send>;

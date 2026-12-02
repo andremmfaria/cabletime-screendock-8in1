@@ -21,8 +21,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 
+use screendock_link::utils::config::DisplayConfig;
 use screendockd::core::reconfig::{LiveSettings, LiveSources};
-use screendockd::utils::config::DisplayConfig;
 
 /// The live settings of the shipped config file, built from the sources it states.
 pub fn shipped_settings() -> LiveSettings {

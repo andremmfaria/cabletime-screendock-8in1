@@ -18,9 +18,8 @@ use x11rb::rust_connection::RustConnection;
 
 pub use super::types::X11ShmCapture;
 use super::types::BYTES_PER_PIXEL;
-use crate::ports::capture::{
-    CaptureArea, CaptureBackend, CaptureError, CaptureTarget, Frame, PixelFormat,
-};
+use crate::ports::capture::{CaptureBackend, CaptureError};
+use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget, Frame, PixelFormat};
 
 fn conn_err(e: impl std::fmt::Display) -> CaptureError {
     CaptureError::Connection(e.to_string())

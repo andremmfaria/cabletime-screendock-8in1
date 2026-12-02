@@ -4,10 +4,10 @@ use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 
-use crate::adapters::transport::hidraw::HidrawHandle;
-use crate::ports::transport::DockTransport;
 use crate::tools::validation::{run_isolate, IsolateMode, IsolateParams};
 use crate::utils::config::Config;
+use screendock_link::adapters::transport::hidraw::HidrawHandle;
+use screendock_link::ports::transport::DockTransport;
 
 #[allow(unused_imports)]
 use super::support::load_messages;

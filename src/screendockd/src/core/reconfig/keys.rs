@@ -4,9 +4,10 @@
 use std::collections::BTreeMap;
 
 use super::types::{LiveSettings, SettingKey, SettingsError, SettingsPatch};
-use crate::protocol::control::{ControlRequest, ControlResponse};
-use crate::protocol::display::Orientation;
-use crate::utils::types::{DisplayMode, Placement, WaylandBackend, X264Preset};
+use crate::utils::types::{DisplayMode, Placement, WaylandBackend};
+use screendock_link::protocol::control::{ControlRequest, ControlResponse};
+use screendock_link::protocol::display::Orientation;
+use screendock_link::utils::types::X264Preset;
 
 impl SettingKey {
     /// Every key, in display order.

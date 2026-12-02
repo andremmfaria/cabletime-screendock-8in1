@@ -3,7 +3,7 @@
 # usage: deploy/check-layers.sh [crate-dir...]
 #   Without arguments every directory under src/ that holds a Cargo.toml and a src directory is checked.
 # Test only imports are allowed in an explicit list of files, and only below the first `#[cfg(test)]`
-# line of the file (the whole file for the session unit tests, which are a test module of their own).
+# line of the file.
 # Exit status 0 when no forbidden import is found, 1 with the offending lines otherwise.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -28,9 +28,6 @@ test_only() {
         case "$file" in
         *"/$allowed") ;;
         *) continue ;;
-        esac
-        case "$allowed" in
-        core/session/tests.rs) return 0 ;;
         esac
         local first
         first=$(grep -n '#\[cfg(test)\]' "$file" | head -1 | cut -d: -f1)
@@ -61,43 +58,29 @@ for root in "${roots[@]}"; do
     rule "$root" utils 'crate::(protocol|ports|core|adapters|app|cli|tools|testing)\b'
     rule "$root" protocol 'crate::(ports|core|adapters|app|cli|tools|testing)\b'
     rule "$root" ports 'crate::(core|adapters|app|cli|tools|testing)\b'
-    rule "$root" core 'crate::(adapters|app|cli|tools|testing)\b' core/session/tests.rs
+    rule "$root" core 'crate::(adapters|app|cli|tools|testing)\b'
     rule "$root" adapters 'crate::(core|app|cli)\b'
     rule "$root" app 'crate::(adapters|cli)\b'
     rule "$root" tools 'crate::adapters\b' tools/bench.rs tools/heartbeat_loop.rs tools/validation.rs
     rule "$root" testing 'crate::(core|app|cli)\b'
 
-    # Boundaries of the crates that are cut out of the daemon: the link side directories must not reach
-    # the capture side. Every rule is a no-op until its directory exists.
-    # The rules start once the frame source port exists, because the encoders read frames through it.
-    [ -f "$root/src/ports/frame_source.rs" ] || continue
-    link_bound='crate::(adapters::(capture|display)|ports::(capture|display|command)|core::(reconfig|display_policy)|app)\b'
-    rule "$root" protocol "$link_bound"
-    rule "$root" core/session "$link_bound"
-    rule "$root" adapters/transport "$link_bound"
-    rule "$root" adapters/encode "$link_bound"
-    rule "$root" adapters/control "$link_bound"
-    rule "$root" pipeline "$link_bound"
-    for f in transport encode control frame_source; do
-        [ -f "$root/src/ports/$f.rs" ] || continue
-        if grep -nE "$link_bound" "$root/src/ports/$f.rs" >/dev/null; then
-            echo "layer violation: ${root#"$repo"/}/src/ports/$f.rs"
-            grep -nE "$link_bound" "$root/src/ports/$f.rs"
+    # Boundaries between the crates: the link crate holds nothing that only builds on Linux, so its
+    # manifest must not name the capture side dependencies, the daemon or a later crate, and `libc`
+    # may only appear in the `cfg(unix)` table.
+    if [ "$(basename "$root")" = screendock-link ]; then
+        if grep -nE '^(x11rb|rustix|memmap2|signal-hook|zbus|pipewire|ashpd|tokio|screendockd|screendock-capture)[[:space:]]*=' "$root/Cargo.toml"; then
+            echo "layer violation: ${root#"$repo"/}/Cargo.toml names a dependency the link crate must not have"
             fail=1
         fi
-    done
-    if [ -f "$root/src/core/keyframe.rs" ] && grep -nE "$link_bound" "$root/src/core/keyframe.rs" >/dev/null; then
-        echo "layer violation: ${root#"$repo"/}/src/core/keyframe.rs"
-        fail=1
-    fi
-    if [ -d "$root/src/adapters/capture" ]; then
-        for f in source watch; do
-            [ -f "$root/src/adapters/capture/$f.rs" ] || continue
-            if grep -nE 'crate::(app|cli)\b' "$root/src/adapters/capture/$f.rs" >/dev/null; then
-                echo "layer violation: ${root#"$repo"/}/src/adapters/capture/$f.rs"
-                fail=1
-            fi
-        done
+        if awk '/^\[/ { unix = ($0 == "[target.\x27cfg(unix)\x27.dependencies]") } /^libc[[:space:]]*=/ && !unix { bad = 1 } END { exit !bad }' "$root/Cargo.toml"; then
+            echo "layer violation: ${root#"$repo"/}/Cargo.toml lists libc outside the cfg(unix) table"
+            fail=1
+        fi
+        if grep -rnE '\b(screendockd|screendock_capture)::' "$root/src" "$root/tests" --include='*.rs' >/dev/null 2>&1; then
+            echo "layer violation: the link crate names a crate above it"
+            grep -rnE '\b(screendockd|screendock_capture)::' "$root/src" "$root/tests" --include='*.rs'
+            fail=1
+        fi
     fi
     # The editor core of the hub stays free of the UI toolkit.
     if [ -d "$root/src/editor" ] && grep -rnE '\b(egui|eframe)\b' "$root/src/editor" --include='*.rs' >/dev/null; then

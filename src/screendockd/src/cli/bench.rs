@@ -5,10 +5,10 @@ use std::time::Duration;
 use anyhow::{bail, Context, Result};
 
 use crate::adapters::capture::create_backend;
-use crate::adapters::encode::create_encoder;
-use crate::ports::encode::EncoderSettings;
 use crate::tools::bench::run_bench;
 use crate::utils::config::Config;
+use screendock_link::adapters::encode::create_encoder;
+use screendock_link::ports::encode::EncoderSettings;
 
 #[allow(unused_imports)]
 use super::support::load_messages;

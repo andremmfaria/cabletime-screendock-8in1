@@ -4,7 +4,7 @@
 //! was not committed, or committing one that was not prepared, does not compile:
 //!
 //! ```compile_fail,E0599
-//! use screendockd::core::reconfig::{Planned, Reconfig, ReconfigTarget};
+//! use crate::core::reconfig::{Planned, Reconfig, ReconfigTarget};
 //!
 //! fn skip_ahead<T: ReconfigTarget>(change: Reconfig<'_, T, Planned>) {
 //!     let _ = change.verify();
@@ -12,7 +12,7 @@
 //! ```
 //!
 //! ```compile_fail,E0599
-//! use screendockd::core::reconfig::{Planned, Reconfig, ReconfigTarget};
+//! use crate::core::reconfig::{Planned, Reconfig, ReconfigTarget};
 //!
 //! fn skip_prepare<T: ReconfigTarget>(change: Reconfig<'_, T, Planned>) {
 //!     let _ = change.commit();
@@ -144,7 +144,7 @@ impl<T: ReconfigTarget + ?Sized, S> Drop for Reconfig<'_, T, S> {
 mod tests {
     use super::*;
     use crate::core::reconfig::{plan_change, SettingsPatch};
-    use crate::protocol::display::{DisplayGeometry, Orientation};
+    use screendock_link::protocol::display::{DisplayGeometry, Orientation};
 
     fn shipped() -> LiveSettings {
         crate::core::reconfig::fixtures::shipped_settings()

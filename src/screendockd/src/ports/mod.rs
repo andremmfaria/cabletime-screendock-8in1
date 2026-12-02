@@ -1,10 +1,6 @@
-//! Ports: the traits and data types the core and the daemon depend on.
+//! Ports of the daemon: the capture backend, the display server and the supervisor's commands.
 
 pub mod capture;
 pub mod command;
-pub mod control;
 pub mod display;
-pub mod encode;
-pub mod frame_source;
-pub mod transport;
 pub mod types;

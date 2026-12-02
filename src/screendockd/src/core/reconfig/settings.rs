@@ -4,9 +4,9 @@ use super::types::{
     LiveSettings, LiveSources, SettingsError, SettingsPatch, MAX_BITRATE_KBPS, MAX_COORDINATE,
     MAX_FPS, MAX_KEYFRAME_INTERVAL, MAX_NAME_LEN, MAX_VBV_BUFFER_MS,
 };
-use crate::ports::encode::{EncoderSettings, DEFAULT_FPS};
-use crate::protocol::display::{DisplayGeometry, Orientation};
 use crate::utils::config::Config;
+use screendock_link::ports::encode::{EncoderSettings, DEFAULT_FPS};
+use screendock_link::protocol::display::{DisplayGeometry, Orientation};
 
 impl TryFrom<&Config> for LiveSettings {
     type Error = SettingsError;
@@ -219,9 +219,10 @@ impl SettingsPatch {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::display::DisplayError;
     use crate::utils::config::load_from_path;
-    use crate::utils::types::{DisplayMode, PictureSize, X264Preset};
+    use crate::utils::types::DisplayMode;
+    use screendock_link::protocol::display::DisplayError;
+    use screendock_link::utils::types::{PictureSize, X264Preset};
 
     fn shipped() -> LiveSettings {
         crate::core::reconfig::fixtures::shipped_settings()

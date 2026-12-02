@@ -16,6 +16,7 @@ ExecReload=/usr/bin/screendockd ctl reload
 ExecStopPost=/usr/bin/screendockd vdisplay cleanup
 Restart=on-failure
 RestartSec=2
+RestartPreventExitStatus=69
 
 [Install]
 WantedBy=graphical-session.target

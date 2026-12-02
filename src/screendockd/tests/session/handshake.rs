@@ -1,11 +1,11 @@
 use std::time::{Duration, Instant};
 
-use super::*;
-use crate::adapters::transport::hidraw::HidrawHandle;
-use crate::protocol::framing::{PictureSize, ReportId};
-use crate::protocol::heartbeat::SessionId;
-use crate::protocol::messages;
-use crate::testing::fake_dock::{FakeDock, FakeDockConfig, StartedReply};
+use screendock_link::adapters::transport::hidraw::HidrawHandle;
+use screendock_link::core::session::{Session, SessionError, SessionSettings, SessionState};
+use screendock_link::protocol::framing::{PictureSize, ReportId};
+use screendock_link::protocol::heartbeat::SessionId;
+use screendock_link::protocol::messages;
+use screendockd::testing::fake_dock::{FakeDock, FakeDockConfig, StartedReply};
 
 fn size() -> PictureSize {
     PictureSize::new(1280, 720)
@@ -178,7 +178,7 @@ fn fully_silent_dock_arms_as_assumed_active_and_video_flows() {
 
     assert_eq!(non_heartbeat(&dock), silent_sequence());
     let mut mi01 = mi01;
-    let chunks = crate::protocol::framing::MessageBuilder::video(size())
+    let chunks = screendock_link::protocol::framing::MessageBuilder::video(size())
         .payload(&[0xAB; 5000])
         .build();
     for _ in 0..3 {

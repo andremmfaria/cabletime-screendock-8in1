@@ -1,10 +1,10 @@
 //! Capture port: the [`CaptureBackend`] trait and its error type.
 //!
-//! The frame types a backend produces live in [`super::frame_source`] and stay reachable here.
+//! The frame types a backend produces live in the link crate's frame source port.
 //! Implementations live in `adapters::capture`.
 
-pub use super::frame_source::{CaptureArea, CaptureTarget, Frame, FrameError, PixelFormat};
 pub use super::types::{CaptureBackend, CaptureError};
+use screendock_link::ports::frame_source::FrameError;
 
 impl From<CaptureError> for FrameError {
     fn from(e: CaptureError) -> Self {
@@ -35,6 +35,7 @@ impl From<FrameError> for CaptureError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget, Frame, PixelFormat};
 
     #[test]
     fn retargeting_is_refused_unless_a_backend_implements_it() {

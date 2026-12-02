@@ -12,7 +12,8 @@ use std::time::Instant;
 
 use super::types::{ExpectedRect, MonitorWatcher, RectSource, WatchTarget};
 use super::types::{WATCH_DEBOUNCE, WATCH_POLL, WATCH_RECHECK};
-use crate::ports::display::{DisplayEvent, DisplayEventSink, Rect, VdisplayError};
+use crate::ports::display::{DisplayEvent, DisplayEventSink, VdisplayError};
+use screendock_link::ports::frame_source::Rect;
 
 /// What differs between the rectangle the daemon expects and what the desktop shows. `None`
 /// when they agree.

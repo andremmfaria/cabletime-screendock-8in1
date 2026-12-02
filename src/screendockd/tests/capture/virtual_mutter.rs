@@ -11,6 +11,8 @@ use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use crate::support::{require_mutter, shipped_settings, MutterHeadless};
+use screendock_link::ports::frame_source::Rect;
+use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget, Frame, PixelFormat};
 use screendockd::adapters::capture::wayland_portal::WaylandPortalCapture;
 use screendockd::adapters::display::{
     MutterVirtualDisplay, SystemDisplayProvider, ZbusMutterConnector,
@@ -18,9 +20,9 @@ use screendockd::adapters::display::{
 use screendockd::app::monitor::MonitorManager;
 use screendockd::core::display_policy::{decide, DisplayDecision};
 use screendockd::core::reconfig::{plan_change_with, LiveSettings, PlanOptions, SettingsPatch};
-use screendockd::ports::capture::{CaptureArea, CaptureBackend, CaptureTarget, Frame, PixelFormat};
+use screendockd::ports::capture::CaptureBackend;
 use screendockd::ports::display::{DisplayProvider, DisplayServer, ExtendBackend};
-use screendockd::ports::display::{MonitorName, MonitorSpec, Rect, VirtualDisplay};
+use screendockd::ports::display::{MonitorName, MonitorSpec, VirtualDisplay};
 use screendockd::utils::config::VirtualDisplayConfig;
 use screendockd::utils::types::DisplayMode;
 

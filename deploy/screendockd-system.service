@@ -21,3 +21,4 @@ ExecStart=/usr/bin/screendockd run --backend x11
 ExecReload=/usr/bin/screendockd ctl reload
 Restart=on-failure
 RestartSec=2
+RestartPreventExitStatus=69

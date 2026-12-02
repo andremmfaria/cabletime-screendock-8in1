@@ -8,10 +8,11 @@ use crate::app::supervisor::PipelineHandle;
 use crate::core::display_policy::{decide, place_for_backend, place_monitor};
 use crate::core::reconfig::{LiveSettings, PlanOptions, ReconfigAction, ReconfigPlan};
 use crate::core::types::DisplayDecision;
-use crate::ports::capture::CaptureArea;
 use crate::ports::command::Command;
-use crate::ports::display::{DisplayProvider, MonitorName, MonitorSpec, Rect};
+use crate::ports::display::{DisplayProvider, MonitorName, MonitorSpec};
 use crate::utils::types::{DisplayMode, FallbackPolicy, VirtualDisplayConfig};
+use screendock_link::ports::frame_source::CaptureArea;
+use screendock_link::ports::frame_source::Rect;
 use tracing::warn;
 
 use super::types::EncoderPipeline;
@@ -262,9 +263,10 @@ mod tests {
     use super::*;
     use crate::core::reconfig::{plan_change_with, SettingsPatch};
     use crate::ports::display::{
-        DisplayFacts, DisplayServer, ExtendBackend, OutputFacts, OutputId, Rect, VdisplayError,
+        DisplayFacts, DisplayServer, ExtendBackend, OutputFacts, OutputId, VdisplayError,
         VirtualDisplay, VirtualMonitor, X11Tier,
     };
+    use screendock_link::ports::frame_source::Rect;
     use std::sync::{Arc, Mutex};
 
     type Log = Arc<Mutex<Vec<String>>>;

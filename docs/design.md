@@ -30,14 +30,15 @@ Not covered:
 
 The architecture is described in [architecture.md](architecture.md): one process, a video loop (capture, encode, frame, write) on the calling thread, a dock session on MI_00 (heartbeat, reader and controller threads), and a supervisor thread that owns the live settings and serves the control socket. The crate is layered `utils`, `protocol`, `ports`, `core`, `adapters`, `app`, `cli`, with `tools` and `testing` as satellites. The import rules of each layer are in the layering table of that page.
 
-Everything lives in one crate, `src/screendockd`, with a library and a thin binary, in the cargo workspace rooted at `src/Cargo.toml`. The repository layout:
+The code is two crates in the cargo workspace rooted at `src/Cargo.toml`: `src/screendock-link`, the dock side (protocol, session, transport, encode, control, pipeline), and `src/screendockd`, with a library and a thin binary, which holds capture, display, the supervisor, the command line and the daemon. The repository layout:
 
 ```text
 config/screendock_cfg.toml   default config, also packaged to /etc/screendockd/
 deploy/                      udev rule, systemd user unit, package check, size comparison script, version script
 docs/                        project pages and research/
 src/Cargo.toml              the workspace root: version and shared dependency versions
-src/screendockd/             the crate (src/, tests/)
+src/screendock-link/         the dock side crate (src/, tests/)
+src/screendockd/             the daemon crate (src/, tests/)
 .github/workflows/           CI, tag release, packaging
 ```
 
@@ -47,7 +48,7 @@ Each pattern below is applied in the code as follows.
 
 ### 1. Traits as ports, implementations as adapters
 
-The traits in `ports/types.rs` are the contracts the daemon depends on: `CaptureBackend` (`next_frame`, optional `retarget`), `Encoder`, `DockTransport`, `EdidStore`, `ControlClient`, `VirtualDisplay`, `VirtualMonitor` and `DisplayProvider`. The implementations are in `adapters/`: `X11ShmCapture` (`adapters/capture/x11_shm.rs`) and `WaylandPortalCapture` (`adapters/capture/wayland_portal.rs`), `FfmpegEncoder` and `PrerecordedEncoder` (`adapters/encode/`), `HidrawHandle` (`adapters/transport/hidraw.rs`), `FileEdidStore` and the display providers in `adapters/display/`. The choice is made once at startup by `adapters::capture::create_backend` (session type detection with the configured override) and `adapters::encode::create_encoder`, which return boxed trait objects, so encode, framing and the daemon never know which backend is active. `CaptureBackend` is object safe, and a test pins that.
+The traits in `ports/types.rs` of each crate are the contracts the daemon depends on: `CaptureBackend` (`next_frame`, optional `retarget`), `Encoder`, `DockTransport`, `EdidStore`, `ControlClient`, `VirtualDisplay`, `VirtualMonitor` and `DisplayProvider`. The implementations are in `adapters/`: `X11ShmCapture` (`adapters/capture/x11_shm.rs`) and `WaylandPortalCapture` (`adapters/capture/wayland_portal.rs`), `FfmpegEncoder` and `PrerecordedEncoder` (`adapters/encode/`), `HidrawHandle` (`adapters/transport/hidraw.rs`), `FileEdidStore` and the display providers in `adapters/display/`. The choice is made once at startup by `adapters::capture::create_backend` (session type detection with the configured override) and `adapters::encode::create_encoder`, which return boxed trait objects, so encode, framing and the daemon never know which backend is active. `CaptureBackend` is object safe, and a test pins that.
 
 ### 2. Newtypes for domain values
 

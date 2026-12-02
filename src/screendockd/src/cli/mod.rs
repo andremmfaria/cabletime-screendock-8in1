@@ -36,13 +36,35 @@ use std::process::ExitCode;
 use anyhow::Result;
 use clap::Parser;
 
-use crate::utils::logging::init_logging;
+use screendock_link::ports::transport::TransportError;
+use screendock_link::utils::logging::init_logging;
 
-use self::types::{Cli, Command};
+use self::types::{Cli, Command, EXIT_DOCK_BUSY};
 
 /// Parses the command line, initializes logging and runs the chosen subcommand. The exit code is
-/// 0 unless the subcommand reports another one (`ctl` does); an error exits with 1.
+/// 0 unless the subcommand reports another one; an error exits with 1, except a dock that another
+/// process holds, which exits with [`EXIT_DOCK_BUSY`] so a service manager does not restart it.
 pub fn run() -> Result<ExitCode> {
+    match dispatch() {
+        Err(error) if dock_is_busy(&error) => {
+            eprintln!("Error: {error:?}");
+            Ok(ExitCode::from(EXIT_DOCK_BUSY))
+        }
+        other => other,
+    }
+}
+
+/// True when the error chain holds the transport's refusal to share the dock.
+fn dock_is_busy(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| {
+        matches!(
+            cause.downcast_ref::<TransportError>(),
+            Some(TransportError::Busy { .. })
+        )
+    })
+}
+
+fn dispatch() -> Result<ExitCode> {
     let cli = Cli::parse();
     let config = support::load_config(cli.config.as_ref())?;
     // A second init in the same process is a caller bug but not fatal for a CLI.
@@ -61,5 +83,43 @@ pub fn run() -> Result<ExitCode> {
         Command::Bench(args) => done(bench::run(args, &config)),
         Command::Ctl(args) => ctl::run(args, &config),
         Command::Vdisplay(args) => done(vdisplay::run(args, &config)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anyhow::Context;
+    use std::path::PathBuf;
+
+    #[test]
+    fn a_busy_dock_anywhere_in_the_error_chain_is_recognised() {
+        let busy: Result<()> = Err(TransportError::Busy {
+            path: PathBuf::from("/dev/hidraw3"),
+        })
+        .context("failed to open MI_00");
+        assert!(dock_is_busy(&busy.unwrap_err()));
+
+        let other: Result<()> =
+            Err(TransportError::UnexpectedEof { index: 0 }).context("failed to open MI_00");
+        assert!(!dock_is_busy(&other.unwrap_err()));
+    }
+
+    /// Both shipped units must stop restarting on the status the daemon exits with when the dock
+    /// is held, or a refused daemon restarts every two seconds until systemd gives up.
+    #[test]
+    fn both_shipped_units_stop_restarting_on_the_busy_exit_status() {
+        let deploy = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("deploy");
+        for unit in ["screendockd.service", "screendockd-system.service"] {
+            let text = std::fs::read_to_string(deploy.join(unit)).unwrap();
+            let line = format!("RestartPreventExitStatus={EXIT_DOCK_BUSY}");
+            assert!(
+                text.lines().any(|l| l.trim() == line),
+                "{unit} lacks `{line}`"
+            );
+        }
     }
 }

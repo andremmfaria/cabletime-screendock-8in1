@@ -117,8 +117,9 @@ pub fn plan_change_with(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::display::{DisplayGeometry, Orientation};
-    use crate::utils::types::{Placement, WaylandBackend, X264Preset};
+    use crate::utils::types::{Placement, WaylandBackend};
+    use screendock_link::protocol::display::{DisplayGeometry, Orientation};
+    use screendock_link::utils::types::X264Preset;
 
     fn base() -> LiveSettings {
         LiveSettings {

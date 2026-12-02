@@ -2,8 +2,8 @@
 
 use anyhow::{Context, Result};
 
-use crate::adapters::transport::discovery::discover_configured;
 use crate::utils::config::Config;
+use screendock_link::adapters::transport::discovery::discover_configured;
 
 use super::support::device_ids;
 

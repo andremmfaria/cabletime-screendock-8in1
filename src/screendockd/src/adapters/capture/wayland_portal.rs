@@ -12,7 +12,8 @@
 //! opens the portal session. The queue holds a few frames and drops the newest when the
 //! consumer lags, so a slow encoder sees recent frames rather than a growing backlog.
 
-use crate::ports::capture::{CaptureBackend, CaptureError, Frame};
+use crate::ports::capture::{CaptureBackend, CaptureError};
+use screendock_link::ports::frame_source::Frame;
 
 #[cfg(not(feature = "capture-wayland"))]
 impl WaylandPortalCapture {
@@ -71,7 +72,7 @@ mod enabled {
         Attachment, FrameMessage, StreamState, WaylandPortalCapture, Worker, MAX_DIMENSION,
         QUEUE_DEPTH, STOP_POLL,
     };
-    use crate::ports::capture::{CaptureArea, CaptureTarget, PixelFormat};
+    use screendock_link::ports::frame_source::{CaptureArea, CaptureTarget, PixelFormat};
 
     fn portal_err(e: impl std::fmt::Display) -> CaptureError {
         CaptureError::Portal(e.to_string())

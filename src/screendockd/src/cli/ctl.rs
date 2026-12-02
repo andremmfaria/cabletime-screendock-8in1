@@ -7,10 +7,10 @@ use std::process::ExitCode;
 
 use anyhow::{bail, Result};
 
-use crate::adapters::control::{socket_path, UnixControlClient};
-use crate::ports::control::{ControlClient, ControlError};
-use crate::protocol::control::{ControlRequest, ControlResponse};
 use crate::utils::config::Config;
+use screendock_link::adapters::control::{socket_path, UnixControlClient};
+use screendock_link::ports::control::{ControlClient, ControlError};
+use screendock_link::protocol::control::{ControlRequest, ControlResponse};
 
 use super::types::{CtlAction, CtlArgs, EXIT_INVALID, EXIT_REJECTED, EXIT_UNREACHABLE};
 

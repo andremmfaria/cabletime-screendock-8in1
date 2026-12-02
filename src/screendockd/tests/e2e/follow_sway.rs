@@ -6,11 +6,11 @@
 
 use std::time::{Duration, Instant};
 
+use screendock_link::ports::frame_source::CaptureArea;
+use screendock_link::ports::frame_source::Rect;
+use screendock_link::protocol::control::{ControlRequest, ControlResponse};
+use screendock_link::protocol::framing::PictureSize;
 use screendockd::adapters::display::SystemDisplayProvider;
-use screendockd::ports::capture::CaptureArea;
-use screendockd::ports::display::Rect;
-use screendockd::protocol::control::{ControlRequest, ControlResponse};
-use screendockd::protocol::framing::PictureSize;
 
 use crate::follow_rig::{rig_with, wait_for};
 use crate::support::{require_sway, SwayHeadless};

@@ -16,28 +16,21 @@ name = "screendockd"
 path = "src/main.rs"
 
 [dependencies]
-# Typed error enums in discovery.rs and protocol/framing.rs derive via thiserror.
+# The dock side: protocol, session, transport, encoders, control protocol and pipeline.
+screendock-link = { workspace = true }
+# Typed error enums in the capture, display and reconfig modules derive via thiserror.
 thiserror = { workspace = true }
-# utils/config.rs (personal project convention): serde + toml for simple, idiomatic TOML deserialization - chosen over the
-# `config` crate because the layered-source/env-var-override machinery `config` offers is
-# redundant here, since this project hand-implements its own explicit 4-step resolution order
-# (env var -> XDG user config -> /etc system default -> repo-root dev path) rather than
-# delegating source precedence to a config-merging library.
+# utils/config.rs: serde + toml for the TOML config file, with the explicit 4-step resolution
+# order of the file path (env var -> XDG user config -> /etc system default -> repo-root dev
+# path) hand-implemented rather than delegated to a config-merging library.
 serde = { workspace = true }
 toml = { workspace = true }
-# utils/config.rs: resolves the XDG user config directory ($XDG_CONFIG_HOME, defaulting to
-# ~/.config) correctly and cross-platform-safely, rather than hand-rolling HOME-env-var string
-# concatenation.
+# utils/config.rs and adapters/display/portal.rs: the XDG directories.
 dirs = { workspace = true }
-# utils/logging.rs (personal project convention): tracing + tracing-subscriber, chosen over
-# log + env_logger because this daemon is a concurrent multi-loop program (capture/encode/
-# heartbeat threads per the Architecture section) and tracing's spans let each loop's log lines
-# carry structured, span-scoped context (e.g. which loop/thread emitted a line) that plain `log`
-# has no equivalent for.
-tracing = { workspace = true }
-tracing-subscriber = { workspace = true }
-# protocol/heartbeat.rs: builds the MI_00 JSON-RPC heartbeat message.
+# adapters/display/sway_ipc.rs and tools/heartbeat_loop.rs: JSON messages.
 serde_json = { workspace = true }
+# Spans and events of the capture, display and supervisor loops.
+tracing = { workspace = true }
 # main.rs: application-boundary error type; library modules keep typed thiserror enums.
 anyhow = { workspace = true }
 # main.rs: CLI argument parsing (daemon and hardware validation subcommands).
@@ -49,8 +42,6 @@ x11rb = { workspace = true }
 # mapping used to read it.
 rustix = { workspace = true }
 memmap2 = { workspace = true }
-# `capture` subcommand: writes captured frames as PNG.
-png = { workspace = true }
 # Wayland capture (feature `capture-wayland`): xdg-desktop-portal ScreenCast via ashpd, frames
 # consumed from PipeWire. Needs libpipewire-0.3 dev files at build time.
 ashpd = { workspace = true, optional = true }
@@ -59,14 +50,10 @@ tokio = { workspace = true, optional = true }
 # adapters/display/mutter.rs: calls to org.gnome.Mutter.ScreenCast on the session bus. ashpd
 # already depends on zbus, so this adds no new crate to the build, only direct use of it.
 zbus = { workspace = true, optional = true }
-# H.264 encoding (feature `encode-ffmpeg`): libx264 through libavcodec. Needs libavcodec,
-# libavformat, libavutil, libswscale and libavdevice development files plus clang at build time.
-ffmpeg-next = { workspace = true, optional = true }
 # `run` subcommand: SIGINT/SIGTERM set the shutdown flag.
 signal-hook = { workspace = true }
 
-# `bench` subcommand: process CPU time through getrusage; utils/host.rs: gethostname; the hidraw
-# transport polls its descriptor.
+# `bench` subcommand: process CPU time through getrusage.
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true }
 
@@ -79,15 +66,13 @@ tools = []
 # shipped build.
 testing = []
 capture-wayland = ["dep:ashpd", "dep:pipewire", "dep:tokio", "dep:zbus"]
-encode-ffmpeg = ["dep:ffmpeg-next"]
+encode-ffmpeg = ["screendock-link/encode-ffmpeg"]
 
 [dev-dependencies]
 tempfile = { workspace = true }
+# tests/capture and the sway test helper write and read PNG files.
+png = { workspace = true }
 screendockd = { path = ".", default-features = false, features = ["testing"] }
-
-[[test]]
-name = "protocol"
-path = "tests/protocol/main.rs"
 
 [[test]]
 name = "session"
@@ -96,11 +81,6 @@ path = "tests/session/main.rs"
 [[test]]
 name = "capture"
 path = "tests/capture/main.rs"
-
-[[test]]
-name = "encode"
-path = "tests/encode/main.rs"
-required-features = ["encode-ffmpeg"]
 
 [[test]]
 name = "e2e"

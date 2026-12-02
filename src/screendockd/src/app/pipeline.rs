@@ -8,8 +8,8 @@ pub use super::types::EncoderPipeline;
 use super::types::{APPLY_TIMEOUT, CYCLE_APPLY_TIMEOUT, VERIFY_MESSAGES, VERIFY_WINDOW};
 use crate::app::supervisor::PipelineHandle;
 use crate::core::reconfig::{ChangeClass, LiveSettings, PlanOptions, ReconfigAction, ReconfigPlan};
-use crate::pipeline::{probe_build, PipelineKnobs, PipelineState};
-use crate::ports::frame_source::CaptureArea;
+use screendock_link::pipeline::{probe_build, PipelineKnobs, PipelineState};
+use screendock_link::ports::frame_source::CaptureArea;
 
 impl From<&LiveSettings> for PipelineKnobs {
     /// The knobs a set of live settings asks for. The captured area is the whole source.
@@ -197,12 +197,16 @@ mod tests {
     use super::*;
     use crate::core::reconfig::plan_change;
     use crate::core::reconfig::SettingsPatch;
-    use crate::protocol::display::DisplayGeometry;
+    use screendock_link::protocol::display::DisplayGeometry;
 
     fn knobs() -> PipelineKnobs {
         PipelineKnobs::for_geometry(
-            DisplayGeometry::new(1280, 720, crate::protocol::display::Orientation::Landscape)
-                .unwrap(),
+            DisplayGeometry::new(
+                1280,
+                720,
+                screendock_link::protocol::display::Orientation::Landscape,
+            )
+            .unwrap(),
         )
     }
 

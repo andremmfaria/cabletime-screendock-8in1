@@ -1,7 +1,7 @@
 //! Bridge from a [`CaptureBackend`] to the [`FrameSource`] port.
 
 use crate::ports::capture::CaptureBackend;
-use crate::ports::frame_source::{CaptureTarget, Frame, FrameError, FrameSource};
+use screendock_link::ports::frame_source::{CaptureTarget, Frame, FrameError, FrameSource};
 
 /// Owns a capture backend and serves its frames through the frame source port.
 pub struct CaptureSource {
@@ -32,7 +32,7 @@ impl FrameSource for CaptureSource {
 mod tests {
     use super::*;
     use crate::ports::capture::CaptureError;
-    use crate::ports::frame_source::{CaptureArea, PixelFormat};
+    use screendock_link::ports::frame_source::{CaptureArea, PixelFormat};
 
     struct Fixed;
 

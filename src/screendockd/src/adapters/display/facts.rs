@@ -6,9 +6,8 @@ use x11rb::protocol::randr::{self, ConnectionExt as _};
 use x11rb::protocol::xproto::Window;
 use x11rb::rust_connection::RustConnection;
 
-use crate::ports::display::{
-    DisplayFacts, DisplayServer, OutputFacts, OutputId, Rect, VdisplayError,
-};
+use crate::ports::display::{DisplayFacts, DisplayServer, OutputFacts, OutputId, VdisplayError};
+use screendock_link::ports::frame_source::Rect;
 
 fn connection_err(e: impl std::fmt::Display) -> VdisplayError {
     VdisplayError::Connection(e.to_string())

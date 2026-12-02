@@ -2,10 +2,10 @@
 
 use anyhow::{Context, Result};
 
-use crate::adapters::transport::hidraw::HidrawHandle;
-use crate::core::session::Session;
 use crate::tools::validation::{run_replay, wait_until_armed};
 use crate::utils::config::Config;
+use screendock_link::adapters::transport::hidraw::HidrawHandle;
+use screendock_link::core::session::Session;
 
 #[allow(unused_imports)]
 use super::support::load_messages;

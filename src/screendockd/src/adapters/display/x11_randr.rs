@@ -12,9 +12,9 @@ use super::types::{
 };
 pub use super::types::{X11MonitorGuard, X11RandrDisplay};
 use crate::ports::display::{
-    DisplayEventSink, MonitorSpec, OutputId, Rect, VdisplayError, VirtualDisplay, VirtualMonitor,
-    X11Tier,
+    DisplayEventSink, MonitorSpec, OutputId, VdisplayError, VirtualDisplay, VirtualMonitor, X11Tier,
 };
+use screendock_link::ports::frame_source::Rect;
 
 impl X11RandrDisplay {
     /// A display for the tier policy chose on `display` (or `$DISPLAY`); `store` holds the

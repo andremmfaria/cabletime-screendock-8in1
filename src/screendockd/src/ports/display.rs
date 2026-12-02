@@ -3,12 +3,12 @@
 //!
 //! The display policy in `core::display_policy` reads these facts; adapters gather them.
 
-pub use super::frame_source::{Rect, DEFAULT_MONITOR_NAME};
 pub use super::types::{
     DisplayEvent, DisplayEventSink, DisplayFacts, DisplayProvider, DisplayServer, ExtendBackend,
     MonitorName, MonitorSpec, OutputFacts, OutputId, VdisplayError, VirtualDisplay, VirtualMonitor,
     X11Tier,
 };
+use screendock_link::ports::frame_source::{Rect, DEFAULT_MONITOR_NAME};
 
 impl MonitorName {
     /// Longest name a monitor gets.

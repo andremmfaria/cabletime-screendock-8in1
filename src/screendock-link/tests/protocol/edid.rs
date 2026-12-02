@@ -1,7 +1,7 @@
 //! EDID parsing as an outside consumer sees it: the dock's own bytes, damaged copies and
 //! hostile descriptors.
 
-use screendockd::protocol::edid::{Edid, EdidError, EdidMode, Millimetres, RefreshMilliHz};
+use screendock_link::protocol::edid::{Edid, EdidError, EdidMode, Millimetres, RefreshMilliHz};
 
 const DOCK_EDID: &[u8] = include_bytes!("../fixtures/dock_edid.bin");
 

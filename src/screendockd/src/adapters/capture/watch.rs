@@ -5,8 +5,11 @@ use std::time::{Duration, Instant};
 
 use super::types::{StreamWatch, WatchedSource, STREAM_MISMATCH_FRAMES, STREAM_SETTLE};
 use crate::ports::command::Command;
-use crate::ports::display::{DisplayEvent, Rect};
-use crate::ports::frame_source::{CaptureArea, CaptureTarget, Frame, FrameError, FrameSource};
+use crate::ports::display::DisplayEvent;
+use screendock_link::ports::frame_source::Rect;
+use screendock_link::ports::frame_source::{
+    CaptureArea, CaptureTarget, Frame, FrameError, FrameSource,
+};
 
 impl<S: FrameSource> WatchedSource<S> {
     /// Wraps `inner`, which captures `area` now. A stream that starts on a node gets no
@@ -98,7 +101,7 @@ impl<S: FrameSource> FrameSource for WatchedSource<S> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ports::frame_source::PixelFormat;
+    use screendock_link::ports::frame_source::PixelFormat;
     use std::sync::mpsc::Receiver;
 
     /// A stand-in source that serves frames of one size and refuses retargets on demand.

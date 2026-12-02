@@ -10,9 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 pub use super::types::{BenchError, BenchReport, CpuTimes, SizeStats};
-use crate::core::keyframe::KeyframeClock;
 use crate::ports::capture::CaptureBackend;
-use crate::ports::encode::Encoder;
+use screendock_link::core::keyframe::KeyframeClock;
+use screendock_link::ports::encode::Encoder;
 
 impl CpuTimes {
     pub fn total(&self) -> Duration {
@@ -69,7 +69,7 @@ impl SizeStats {
 /// HID reports needed for a message of `bytes` bytes (4080 payload bytes per report).
 pub fn reports_for(bytes: u64) -> u64 {
     bytes
-        .div_ceil(crate::protocol::framing::FIRST_CHUNK_PAYLOAD_MAX as u64)
+        .div_ceil(screendock_link::protocol::framing::FIRST_CHUNK_PAYLOAD_MAX as u64)
         .max(1)
 }
 
@@ -199,10 +199,11 @@ pub fn run_bench(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::adapters::encode::prerecorded::PrerecordedEncoder;
-    use crate::ports::capture::{CaptureError, Frame, PixelFormat};
-    use crate::ports::encode::EncoderSettings;
-    use crate::protocol::display::{DisplayGeometry, Orientation};
+    use crate::ports::capture::CaptureError;
+    use screendock_link::adapters::encode::prerecorded::PrerecordedEncoder;
+    use screendock_link::ports::encode::EncoderSettings;
+    use screendock_link::ports::frame_source::{Frame, PixelFormat};
+    use screendock_link::protocol::display::{DisplayGeometry, Orientation};
 
     struct Paced;
     impl CaptureBackend for Paced {
@@ -222,7 +223,7 @@ mod tests {
             fps: 25,
             keyframe_interval: 2,
             bitrate_kbps: 1000,
-            preset: crate::utils::config::X264Preset::Ultrafast,
+            preset: screendock_link::utils::config::X264Preset::Ultrafast,
             zerolatency: true,
             vbv_buffer_ms: 200,
         };

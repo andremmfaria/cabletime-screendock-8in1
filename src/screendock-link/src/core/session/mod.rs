@@ -38,8 +38,6 @@ mod heartbeat;
 mod reader;
 mod settings;
 mod state;
-#[cfg(test)]
-mod tests;
 pub mod types;
 
 use std::sync::atomic::Ordering;

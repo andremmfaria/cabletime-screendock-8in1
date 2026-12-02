@@ -1,7 +1,8 @@
 //! The mirror display: the dock shows an existing output.
 
 pub use super::types::{MirrorDisplay, MirrorMonitor};
-use crate::ports::display::{MonitorSpec, Rect, VdisplayError, VirtualDisplay, VirtualMonitor};
+use crate::ports::display::{MonitorSpec, VdisplayError, VirtualDisplay, VirtualMonitor};
+use screendock_link::ports::frame_source::Rect;
 
 impl MirrorDisplay {
     /// A display that mirrors the output occupying `rect`.

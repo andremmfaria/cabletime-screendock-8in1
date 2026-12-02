@@ -6,10 +6,11 @@ pub use super::types::{
     DisplayDecision, DisplayPolicyError, ExtendBackend, VirtualSupport, X11Tier,
 };
 use crate::core::reconfig::LiveSettings;
-use crate::ports::display::{DisplayFacts, DisplayServer, Rect};
+use crate::ports::display::{DisplayFacts, DisplayServer};
 use crate::utils::types::{
     DisplayMode, FallbackPolicy, Placement, VirtualDisplayConfig, WaylandBackend,
 };
+use screendock_link::ports::frame_source::Rect;
 
 fn desktop_has(facts: &DisplayFacts, name: &str) -> bool {
     facts
@@ -191,8 +192,8 @@ pub fn place_for_backend(
 mod tests {
     use super::*;
     use crate::ports::display::{OutputFacts, OutputId};
-    use crate::protocol::display::{DisplayGeometry, Orientation};
-    use crate::utils::types::X264Preset;
+    use screendock_link::protocol::display::{DisplayGeometry, Orientation};
+    use screendock_link::utils::types::X264Preset;
 
     fn extend() -> VirtualDisplayConfig {
         VirtualDisplayConfig {

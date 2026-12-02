@@ -4,11 +4,11 @@ use std::time::Duration;
 
 use thiserror::Error;
 
-use crate::core::session::{SessionError, SessionSettings, SessionStats};
 use crate::ports::capture::CaptureError;
-use crate::ports::encode::EncodeError;
-use crate::ports::transport::TransportError;
-use crate::protocol::framing::{PictureSize, ReportId};
+use screendock_link::core::session::{SessionError, SessionSettings, SessionStats};
+use screendock_link::ports::encode::EncodeError;
+use screendock_link::ports::transport::TransportError;
+use screendock_link::protocol::framing::{PictureSize, ReportId};
 
 /// Errors that abort a measurement.
 #[derive(Debug, Error)]
