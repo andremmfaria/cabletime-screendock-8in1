@@ -8,6 +8,7 @@
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use super::types::{
     RawOutput, RawResult, SwayIpc, SwayOutput, IPC_GET_OUTPUTS, IPC_MAGIC, IPC_MAX_PAYLOAD,
@@ -16,12 +17,57 @@ use super::types::{
 use crate::ports::display::{OutputFacts, OutputId, VdisplayError};
 use screendock_link::ports::frame_source::Rect;
 
+/// How long [`SwayIpc::call`] waits overall for a reply, retrying a read that hit the shorter
+/// per-read socket timeout ([`IPC_TIMEOUT`]) rather than failing on the first one: sway can
+/// take longer than one read timeout to answer under load (a mode switch, for example), and a
+/// retrying read turns that into a slower reply instead of a flaky `EAGAIN`.
+const IPC_OVERALL_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long to sleep between retries of a read that hit the per-read socket timeout.
+const IPC_RETRY_SLEEP: Duration = Duration::from_millis(20);
+
 fn connection_err(e: impl std::fmt::Display) -> VdisplayError {
     VdisplayError::Connection(format!("sway ipc: {e}"))
 }
 
 fn request_err(e: impl std::fmt::Display) -> VdisplayError {
     VdisplayError::Request(format!("sway ipc: {e}"))
+}
+
+/// Reads exactly `buf.len()` bytes from `stream`, retrying a `WouldBlock` (the per-read socket
+/// timeout, [`IPC_TIMEOUT`], expiring with nothing to read yet) or `Interrupted` read until
+/// `deadline`, rather than letting the first one surface as a raw `EAGAIN`. Any other error,
+/// or the deadline passing, ends the read with a clear message.
+fn read_exact_with_deadline(
+    stream: &mut UnixStream,
+    buf: &mut [u8],
+    deadline: Instant,
+) -> Result<(), VdisplayError> {
+    let mut filled = 0;
+    while filled < buf.len() {
+        match stream.read(&mut buf[filled..]) {
+            Ok(0) => {
+                return Err(request_err(
+                    "the connection closed before the reply was complete",
+                ))
+            }
+            Ok(n) => filled += n,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
+                ) =>
+            {
+                if Instant::now() >= deadline {
+                    return Err(request_err(format!(
+                        "no reply within {IPC_OVERALL_TIMEOUT:?} (last read: {e})"
+                    )));
+                }
+                std::thread::sleep(IPC_RETRY_SLEEP);
+            }
+            Err(e) => return Err(request_err(e)),
+        }
+    }
+    Ok(())
 }
 
 /// Whether `name` is safe to put into a command: printable characters that sway output names
@@ -60,7 +106,11 @@ impl SwayIpc {
             .write_all(&encode_message(kind, payload))
             .map_err(request_err)?;
         let mut header = [0u8; 14];
-        self.stream.read_exact(&mut header).map_err(request_err)?;
+        read_exact_with_deadline(
+            &mut self.stream,
+            &mut header,
+            Instant::now() + IPC_OVERALL_TIMEOUT,
+        )?;
         if &header[..6] != IPC_MAGIC {
             return Err(request_err("reply does not start with the ipc magic"));
         }
@@ -75,7 +125,11 @@ impl SwayIpc {
             )));
         }
         let mut payload = vec![0u8; len];
-        self.stream.read_exact(&mut payload).map_err(request_err)?;
+        read_exact_with_deadline(
+            &mut self.stream,
+            &mut payload,
+            Instant::now() + IPC_OVERALL_TIMEOUT,
+        )?;
         Ok(payload)
     }
 
