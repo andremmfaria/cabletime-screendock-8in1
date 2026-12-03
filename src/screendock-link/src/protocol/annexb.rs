@@ -52,7 +52,7 @@ pub fn split_nals(data: &[u8]) -> Result<Vec<&[u8]>, AnnexBError> {
 }
 
 /// The NAL unit type of a NAL slice that begins with a start code.
-fn nal_type(nal: &[u8]) -> Option<u8> {
+pub(crate) fn nal_type(nal: &[u8]) -> Option<u8> {
     let header = if nal.starts_with(&[0, 0, 0, 1]) {
         nal.get(4)
     } else {

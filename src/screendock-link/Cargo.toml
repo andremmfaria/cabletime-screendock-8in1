@@ -44,10 +44,28 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Pipes",
     "Win32_System_Threading",
 ] }
+# adapters/encode/media_foundation/encoder.rs (feature `encode-mf`): MFStartup, MFTEnumEx, the
+# H.264 encoder MFT and ICodecAPI. windows-sys (used above for the HID transport and the named
+# pipe control adapter) ships no Media Foundation bindings at all in this version (checked: no
+# Win32_Media_MediaFoundation feature exists in its Cargo.toml), so this one module uses the
+# `windows` crate instead, which does; see docs/project/decisions.md D-020 for why that is a
+# narrower exception to D-018 rather than a reversal of it. Target-gated the same way, so it
+# never reaches a non-Windows build's dependency tree; its own dependencies are pure Rust
+# bindings crates with no C compiler and no libc, same as windows-sys.
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+] }
 
 [features]
 default = []
 encode-ffmpeg = ["dep:ffmpeg-next"]
+# adapters/encode/media_foundation: the pure config/NV12/parameter-set logic builds and tests on
+# every platform; only the `cfg(windows)` encoder module needs a Windows host to run.
+encode-mf = []
 transport-hidapi = []
 
 [dev-dependencies]
@@ -67,3 +85,8 @@ required-features = ["encode-ffmpeg"]
 [[test]]
 name = "session"
 path = "tests/session/main.rs"
+
+[[test]]
+name = "encode_mf"
+path = "tests/encode_mf/main.rs"
+required-features = ["encode-mf"]

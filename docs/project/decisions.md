@@ -192,3 +192,13 @@ Why: Windows's default named pipe DACL still grants access only to interactively
 
 Revisit when: P-001-T51 is scheduled, or a live Windows host shows another local user actually reaching the pipe.
 
+## D-020 Media Foundation encoder uses the `windows` crate, not `windows-sys`
+
+Date: 2026-12-03 (UTC). Decided by: orchestrator. Source: P-001-T37.
+
+Decision: the Media Foundation H.264 encoder adapter (`adapters/encode/media_foundation/encoder.rs`, feature `encode-mf`) is written against the `windows` crate rather than the `windows-sys` crate the HID transport and the control pipe use. It is added as a second `[target.'cfg(windows)'.dependencies]` entry in `screendock-link`'s manifest, so it is just as target-gated as `windows-sys` and never reaches a non-Windows build's dependency tree; its own dependency tree is pure Rust bindings crates (`windows-core`, `windows-link`, ...) with no C compiler step and no `libc`, so `deploy/check-trees.sh`'s Windows-tree checks (no `libc`, no Linux-only crates) stay green with it present.
+
+Why: `windows-sys` 0.61 ships no Media Foundation bindings at all (checked directly: its `Cargo.toml` has no `Win32_Media_MediaFoundation` feature, and no `IMFTransform` or `MFTEnumEx` symbol exists anywhere in its source), so D-018's choice does not extend here; writing `MFTEnumEx`, `IMFTransform`, `IMFMediaType`, `IMFSample`, `IMFMediaBuffer` and `ICodecAPI` by hand as raw COM vtables, with their GUIDs and layouts copied out of the Windows SDK headers, carries a much higher risk of a subtle ABI mistake than using the one crate that already generates and tests those bindings; the plan this task comes from already named the `windows` crate for this encoder before any of D-018's `windows-sys` reasoning existed, so this is not a reversal of that decision, only a narrower one scoped to Media Foundation. The pure config/NV12/parameter-set logic stays in `cfg`-free modules with no Media Foundation import at all, so it is still built and unit tested on Linux; only the real `MediaFoundationEncoder` behind `cfg(windows)` depends on `windows`, and it was cross-checked with `cargo check`/`cargo clippy --all-targets -D warnings` for both `x86_64-pc-windows-msvc` and `x86_64-pc-windows-gnu` before this commit, which caught two real bugs (an invalid private re-export and writing through a `ManuallyDrop` union field, which the compiler refuses because it would run the destructor of whatever was there before).
+
+Revisit when: a live Windows host or the `windows-encode-mf` CI job shows the encoder itself misbehaving, or a future `windows-sys` release adds Media Foundation bindings and the crate count is worth collapsing back to one.
+

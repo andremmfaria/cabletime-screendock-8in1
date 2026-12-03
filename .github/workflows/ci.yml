@@ -226,3 +226,46 @@ jobs:
       # Warnings are errors, same rule as the Linux jobs above.
       - name: Lint the link crate with transport-hidapi
         run: cargo clippy -p screendock-link --all-targets --features transport-hidapi -- -D warnings
+
+  # Media Foundation H.264 encoder (feature encode-mf): a separate job from the one above so a
+  # failure here never blocks the hidapi transport job, and the other way around. The real
+  # encoder depends on the windows crate (cfg(windows) only, see docs/project/decisions.md
+  # D-020), not windows-sys, because windows-sys ships no Media Foundation bindings at all.
+  windows-encode-mf:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: src
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo registry and build output
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src
+          key: windows-encode-mf
+
+      - name: Check formatting (cargo fmt)
+        run: cargo fmt --all --check
+
+      - name: Build the link crate with encode-mf
+        run: cargo build -p screendock-link --features encode-mf --verbose
+
+      - name: Lint the link crate with encode-mf
+        run: cargo clippy -p screendock-link --all-targets --features encode-mf -- -D warnings
+
+      # Includes the encode_mf test target: a smoke test that opens the host's H.264 encoder
+      # MFT (hardware preferred, the software Microsoft H.264 Video Encoder MFT as the
+      # fallback every Windows install ships) and asserts the first message is a keyframe
+      # bundle carrying SPS and PPS and every message is non-empty Annex-B. If no MFT can be
+      # opened at all, the test fails loudly with every enumerated MFT name rather than
+      # silently passing. A full decode-and-PSNR check against the source frames is not in
+      # this job; it is tracked as P-001-T52 (see docs/project/plans/P-001-hub/remaining-tasks.md).
+      - name: Test the link crate with encode-mf
+        run: cargo test -p screendock-link --features encode-mf --verbose

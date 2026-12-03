@@ -48,7 +48,8 @@ Honest tiering of what "offline" means here, because the three levels are easy t
 | P-001-T35 | 5.2 | Vendor driver disable and restore procedure, written as a runbook now from R-013, R-010, R-015 (offline) | none | none | [offline] [windows] [runbook] |
 | P-001-T47 | new | Verify the vendor driver runbook (T35) on the real Windows host during the live probe session | T34, T35, T46 | dock-needed | [live-vm] [windows] |
 | P-001-T36 | 5.3 | Windows ports of the Unix-only adapters, extends the windows-latest CI job from T8 (offline) | T8 | app-only | [offline] [windows] [ci] |
-| P-001-T37 | 5.4 | Media Foundation encoder, decode and PSNR checked on windows-latest CI (offline) | none | app-only | [offline] [windows] [ci] |
+| P-001-T37 | 5.4 | Media Foundation encoder, keyframe/parameter-set smoke test on windows-latest CI (offline) | none | app-only | [offline] [windows] [ci] |
+| P-001-T52 | new | Decode the Media Foundation CI stream with ffmpeg or the MF H.264 decoder MFT and check PSNR against the source frames (T37's smoke test only checks message shape) | T37 | app-only | [offline] [windows] [ci] |
 | P-001-T48 | new | Live verification that the real panel accepts the Media Foundation stream | T37, T46 | dock-needed | [live-vm] [dock] |
 | P-001-T38 | 5.5 | Windows data sources, autostart, single instance (offline) | T36 | app-only | [offline] [windows] [ci] |
 | P-001-T39 | 5.6 | Windows installer, built as a CI artifact (offline) | T36 | app-only | [offline] [windows] [ci] |
@@ -72,7 +73,8 @@ Work in progress limit applies: at most 5 items in a todo.md Now section, one do
 - P-001-T35: gate is a review of the written runbook against R-013, R-010 and R-015 for completeness; it is marked unverified in docs/install.md until T47 runs. Rollback: documentation only, revert the commit.
 - P-001-T47: gate is the owner confirming each runbook step worked on the real host, with corrections folded back into docs/install.md. Rollback: documentation only, revert the commit.
 - P-001-T36: gate is the extended windows-latest CI job (fmt, clippy -D warnings, cargo test) for the named crates plus the usual Windows dependency tree check staying clean. Rollback: every item is cfg(windows) gated; revert the commit range; the Linux gate is unaffected.
-- P-001-T37: gate is the windows-latest CI job decoding the produced Annex B stream with ffmpeg and checking PSNR against a stated threshold; the CI runner has no guaranteed hardware encoder, so this only proves the software Media Foundation path, an assumption to flag. Rollback: the feature is off by default; revert the commit range.
+- P-001-T37: gate is the windows-latest CI job building and testing the encode-mf feature (fmt, clippy -D warnings, cargo test) plus the smoke test asserting the first message is a keyframe bundle carrying SPS and PPS and every message is non-empty Annex-B; the CI runner has no guaranteed hardware encoder, so this only proves the software Media Foundation path, an assumption to flag. A full decode-and-PSNR check against the source frames is not in this gate, see P-001-T52. Rollback: the feature is off by default; revert the commit range.
+- P-001-T52: gate is the windows-latest CI job decoding the produced Annex B stream (ffmpeg or the MF H.264 decoder MFT) and checking PSNR against a stated threshold. Rollback: the feature is off by default; revert the commit range.
 - P-001-T48: gate is the owner watching the real panel and recording the result in docs/hardware-validation.md. Rollback: no source change; a bad result reopens T37.
 - P-001-T38: gate is the windows-latest CI job plus unit tests of the autostart key and the named mutex logic. Rollback: cfg(windows) gated; revert the commit range.
 - P-001-T39: gate is the windows-latest CI job producing the installer as a build artifact; no live install is needed for this gate. Rollback: revert the commit range; the CI step is removable on its own.

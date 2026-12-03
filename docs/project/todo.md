@@ -16,8 +16,8 @@ Functional means: the hub runs on the dock on Linux, shows widgets, survives unp
 - [ ] P-001-T6 Port the data sources lane into the workspace. [agent] blocked by P-001-T3, P-001-T4
 - [ ] P-001-T7 Port the editor core lane into the workspace. [agent] blocked by P-001-T3, P-001-T4
 - [ ] P-001-T41 macOS build and device enumeration offline, macos-latest CI. [agent] [app-only] [offline]
-- [ ] P-001-T37 Media Foundation encoder, PSNR checked on windows-latest CI. [agent] [app-only] [offline]
 - [ ] P-001-T51 Restrict the Windows control pipe to the current user's SID; Windows FakeDock for testkit (D-019). [agent] [app-only] [offline]
+- [ ] P-001-T52 Decode the Media Foundation CI stream and check PSNR against the source frames. [agent] [app-only] [offline]
 
 ## Waiting on owner
 

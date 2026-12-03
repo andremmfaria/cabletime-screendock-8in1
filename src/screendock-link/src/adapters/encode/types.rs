@@ -26,6 +26,10 @@ pub(super) const KEYFRAME_CEILING: u32 = 3600;
 pub enum EncoderKind {
     /// libx264 through ffmpeg (feature `encode-ffmpeg`).
     Ffmpeg,
+    /// Windows Media Foundation H.264 MFT (feature `encode-mf`; only buildable for the real
+    /// transform on `cfg(windows)`, see `adapters::encode::media_foundation`).
+    #[cfg(feature = "encode-mf")]
+    MediaFoundation,
     /// Replay of an Annex-B file.
     Prerecorded(PathBuf),
 }

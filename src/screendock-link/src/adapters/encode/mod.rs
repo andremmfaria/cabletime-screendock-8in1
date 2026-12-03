@@ -19,6 +19,8 @@
 
 #[cfg(feature = "encode-ffmpeg")]
 pub mod ffmpeg;
+#[cfg(feature = "encode-mf")]
+pub mod media_foundation;
 pub mod prerecorded;
 pub mod types;
 
@@ -39,6 +41,22 @@ pub fn create_encoder(
             name: "ffmpeg",
             reason: "this build lacks the encode-ffmpeg feature".into(),
         }),
+        #[cfg(feature = "encode-mf")]
+        EncoderKind::MediaFoundation => {
+            #[cfg(windows)]
+            {
+                Ok(Box::new(media_foundation::MediaFoundationEncoder::new(
+                    settings,
+                )?))
+            }
+            #[cfg(not(windows))]
+            {
+                Err(EncodeError::Unavailable {
+                    name: "media-foundation",
+                    reason: "this build is not Windows".into(),
+                })
+            }
+        }
         EncoderKind::Prerecorded(path) => Ok(Box::new(prerecorded::PrerecordedEncoder::from_file(
             path, settings,
         )?)),
