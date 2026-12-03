@@ -27,15 +27,16 @@ use std::time::{Duration, Instant};
 use tracing::{debug, info, warn};
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, GetLastError, ERROR_IO_PENDING, ERROR_PIPE_BUSY, GENERIC_READ, GENERIC_WRITE,
-    HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+    CloseHandle, GetLastError, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_PIPE_BUSY,
+    ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED, GENERIC_READ, GENERIC_WRITE, HANDLE,
+    INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FlushFileBuffers, ReadFile, WriteFile, FILE_FLAG_OVERLAPPED, OPEN_EXISTING,
     PIPE_ACCESS_DUPLEX,
 };
 use windows_sys::Win32::System::Pipes::{
-    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
+    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, WaitNamedPipeW, PIPE_READMODE_BYTE,
     PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
 };
 use windows_sys::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
@@ -68,6 +69,12 @@ fn last_error(context: &str) -> io::Error {
     // SAFETY: GetLastError reads thread-local state set by the immediately preceding call.
     let code = unsafe { GetLastError() };
     io::Error::other(format!("{context} failed with error {code}"))
+}
+
+/// True for the two error codes a read sees when the other end of the pipe is gone (closed its
+/// handle, or never finished connecting): the normal end of a connection, not a read failure.
+fn is_peer_gone(err: u32) -> bool {
+    err == ERROR_PIPE_NOT_CONNECTED || err == ERROR_BROKEN_PIPE
 }
 
 /// One open, connected end of the pipe (server or client side); both read and write through
@@ -119,8 +126,16 @@ impl PipeEnd {
             return Ok(read as usize);
         }
         // SAFETY: GetLastError reads the error set by the ReadFile call immediately above.
-        if unsafe { GetLastError() } != ERROR_IO_PENDING {
-            return Err(last_error("ReadFile"));
+        let err = unsafe { GetLastError() };
+        if is_peer_gone(err) {
+            // The other end disconnected before or during this read; the same as reading 0
+            // bytes on a socket, a normal end of this connection rather than a read failure.
+            return Ok(0);
+        }
+        if err != ERROR_IO_PENDING {
+            return Err(io::Error::other(format!(
+                "ReadFile failed with error {err}"
+            )));
         }
         let wait_ms = u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX);
         // SAFETY: self.io_event is signaled by the OS when the overlapped read completes.
@@ -138,7 +153,16 @@ impl PipeEnd {
         // SAFETY: the wait above confirmed completion; bWait = FALSE only retrieves the result.
         let completed = unsafe { GetOverlappedResult(self.handle, &overlapped, &mut read, 0) };
         if completed == 0 {
-            return Err(last_error("GetOverlappedResult (read)"));
+            // SAFETY: GetLastError reads the error set by the GetOverlappedResult call above.
+            let err = unsafe { GetLastError() };
+            if is_peer_gone(err) {
+                // Same as the synchronous ReadFile case above: the peer went away while this
+                // read was pending, a normal end of connection rather than a server fault.
+                return Ok(0);
+            }
+            return Err(io::Error::other(format!(
+                "GetOverlappedResult (read) failed with error {err}"
+            )));
         }
         Ok(read as usize)
     }
@@ -269,9 +293,16 @@ fn connect_with_poll(end: &PipeEnd, stop: &AtomicBool) -> io::Result<bool> {
         return Ok(true); // a client was already waiting
     }
     // SAFETY: GetLastError reads the error set by the ConnectNamedPipe call immediately above.
-    let pending = unsafe { GetLastError() } == ERROR_IO_PENDING;
-    if !pending {
-        return Err(last_error("ConnectNamedPipe"));
+    let err = unsafe { GetLastError() };
+    if err == ERROR_PIPE_CONNECTED {
+        // A client connected between CreateNamedPipeW and this call; despite ConnectNamedPipe
+        // returning FALSE, this is documented success, not an error to report or retry.
+        return Ok(true);
+    }
+    if err != ERROR_IO_PENDING {
+        return Err(io::Error::other(format!(
+            "ConnectNamedPipe failed with error {err}"
+        )));
     }
     loop {
         if stop.load(Ordering::Relaxed) {
@@ -297,25 +328,56 @@ fn connect_with_poll(end: &PipeEnd, stop: &AtomicBool) -> io::Result<bool> {
     }
 }
 
-fn accept_loop(wide_path: &[u16], sink: &Arc<dyn ControlSink>, stop: &AtomicBool) {
+/// Runs the accept loop, starting from `first_end`, an instance already created (and not yet
+/// connected) by the caller so the pipe name exists for the whole gap between `start` returning
+/// and this loop's first `ConnectNamedPipe`.
+fn accept_loop(
+    wide_path: &[u16],
+    sink: &Arc<dyn ControlSink>,
+    stop: &AtomicBool,
+    first_end: PipeEnd,
+) {
+    let mut pending_end = Some(first_end);
     while !stop.load(Ordering::Relaxed) {
-        let handle = match create_instance(wide_path) {
-            Ok(h) => h,
-            Err(e) => {
-                warn!(error = %e, "could not create a pipe instance");
-                std::thread::sleep(PIPE_ACCEPT_POLL);
-                continue;
-            }
-        };
-        let end = match PipeEnd::from_handle(handle) {
-            Ok(e) => e,
-            Err(e) => {
-                warn!(error = %e, "could not prepare a pipe instance for connect");
-                continue;
+        let end = match pending_end.take() {
+            Some(end) => end,
+            None => {
+                let handle = match create_instance(wide_path) {
+                    Ok(h) => h,
+                    Err(e) => {
+                        warn!(error = %e, "could not create a pipe instance");
+                        std::thread::sleep(PIPE_ACCEPT_POLL);
+                        continue;
+                    }
+                };
+                match PipeEnd::from_handle(handle) {
+                    Ok(end) => end,
+                    Err(e) => {
+                        warn!(error = %e, "could not prepare a pipe instance for connect");
+                        continue;
+                    }
+                }
             }
         };
         match connect_with_poll(&end, stop) {
             Ok(true) => {
+                // The next instance is created before `end` (now connected) is handed to a
+                // worker thread, so the pipe name always has an instance waiting to accept;
+                // without this, a client racing to connect right after this accept would see
+                // ERROR_FILE_NOT_FOUND until the top of the next loop iteration got to it.
+                pending_end = match create_instance(wide_path) {
+                    Ok(h) => match PipeEnd::from_handle(h) {
+                        Ok(next) => Some(next),
+                        Err(e) => {
+                            warn!(error = %e, "could not prepare the next pipe instance");
+                            None
+                        }
+                    },
+                    Err(e) => {
+                        warn!(error = %e, "could not create the next pipe instance");
+                        None
+                    }
+                };
                 let sink = Arc::clone(sink);
                 let spawned = std::thread::Builder::new()
                     .name("control-pipe-client".into())
@@ -331,6 +393,7 @@ fn accept_loop(wide_path: &[u16], sink: &Arc<dyn ControlSink>, stop: &AtomicBool
             }
         }
     }
+    // pending_end (if any) is dropped here, closing its still-unconnected instance.
 }
 
 fn serve_client(end: PipeEnd, sink: &dyn ControlSink) {
@@ -370,14 +433,13 @@ impl PipeControlServer {
     pub fn start(name: &str, sink: impl ControlSink) -> Result<Self, ControlError> {
         let path = screendock_pipe_name(name);
         let wide_path = to_wide(&path);
-        // Creating one instance up front surfaces a configuration error (e.g. an invalid name)
-        // immediately, before the accept thread starts.
-        let probe = create_instance(&wide_path).map_err(ControlError::Io)?;
-        // SAFETY: probe was just created above and is not connected; it is only used to prove
-        // the pipe can be created, then closed immediately.
-        unsafe {
-            CloseHandle(probe);
-        }
+        // The first instance is created and kept here (not closed and recreated) so the pipe
+        // name exists continuously from the moment `start` returns through the accept thread's
+        // first `ConnectNamedPipe`; a client connecting in that gap would otherwise see
+        // CreateFileW fail with ERROR_FILE_NOT_FOUND. This also surfaces a configuration error
+        // (e.g. an invalid name) to the caller immediately, instead of only inside the thread.
+        let first_handle = create_instance(&wide_path).map_err(ControlError::Io)?;
+        let first_end = PipeEnd::from_handle(first_handle).map_err(ControlError::Io)?;
         info!(path = %path, "control pipe listening");
 
         let stop = Arc::new(AtomicBool::new(false));
@@ -387,7 +449,7 @@ impl PipeControlServer {
             let wide_path = wide_path.clone();
             std::thread::Builder::new()
                 .name("control-pipe-accept".into())
-                .spawn(move || accept_loop(&wide_path, &sink, &stop))
+                .spawn(move || accept_loop(&wide_path, &sink, &stop, first_end))
                 .map_err(ControlError::Io)?
         };
         Ok(Self {
@@ -443,10 +505,21 @@ impl PipeControlClient {
                 return PipeEnd::from_handle(handle);
             }
             // SAFETY: GetLastError reads the error set by the CreateFileW call immediately above.
-            if unsafe { GetLastError() } != ERROR_PIPE_BUSY || Instant::now() >= deadline {
+            if unsafe { GetLastError() } != ERROR_PIPE_BUSY {
                 return Err(last_error("CreateFileW"));
             }
-            std::thread::sleep(Duration::from_millis(20));
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(last_error("CreateFileW"));
+            }
+            let wait_ms = u32::try_from(remaining.as_millis()).unwrap_or(u32::MAX);
+            // WaitNamedPipeW blocks until an instance becomes free to connect to (or the wait
+            // itself times out), the documented way to wait out ERROR_PIPE_BUSY rather than
+            // polling CreateFileW on a fixed sleep.
+            let available = unsafe { WaitNamedPipeW(wide_path.as_ptr(), wait_ms) };
+            if available == 0 {
+                return Err(last_error("WaitNamedPipeW"));
+            }
         }
     }
 }
