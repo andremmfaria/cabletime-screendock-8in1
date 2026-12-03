@@ -15,7 +15,6 @@ Functional means: the hub runs on the dock on Linux, shows widgets, survives unp
 - [ ] P-001-T5 Port the widget renderer lane into the workspace. [agent] blocked by P-001-T3, P-001-T4
 - [ ] P-001-T6 Port the data sources lane into the workspace. [agent] blocked by P-001-T3, P-001-T4
 - [ ] P-001-T7 Port the editor core lane into the workspace. [agent] blocked by P-001-T3, P-001-T4
-- [ ] P-001-T54 Windows FakeDock for screendock-testkit, an in-memory duplex HidDevice (D-019, D-023). [agent] [app-only] [offline]
 
 ## Waiting on owner
 

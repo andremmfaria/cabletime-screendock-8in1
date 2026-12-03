@@ -1,6 +1,9 @@
-//! A simulated dock for tests and dry runs, speaking the MI_00 session protocol over a Unix
-//! datagram socket pair that stands in for the hidraw node (datagrams keep report boundaries
-//! like a real hidraw read does). An optional second socket pair stands in for MI_01.
+//! The platform neutral core of the simulated dock: the scripted protocol behaviour
+//! (`run`/`handle_host_report`/`tick`/`drain_video`) and the public, non-OS-specific half of
+//! [`FakeDock`]'s API. Nothing here imports a socket, a channel or any `cfg(unix)`/`cfg(windows)`
+//! item, so this module builds and is exercised by `cargo test -p screendock-testkit` on every
+//! platform; only `unix.rs` and `windows.rs` supply the [`DockLink`] each platform's loopback
+//! primitive implements and the glue that wires one up.
 //!
 //! Behavior is configurable: a fresh dock announces `notify-app-accessories-are-ready` until it
 //! sees `app-launched`, answers the requests, sends its EDID passthrough and echoes heartbeats;
@@ -12,8 +15,6 @@
 //! This is test support shared by the integration tests and dry runs of every crate; nothing
 //! in a shipped build uses it.
 
-use std::os::fd::{AsRawFd, OwnedFd};
-use std::os::unix::net::UnixDatagram;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -22,35 +23,18 @@ use serde_json::Value;
 
 use super::types::{DockState, Inner, SinkEffect};
 use super::types::{FakeDock, FakeDockConfig, StartedReply, VideoStats};
-use screendock_link::adapters::transport::hidraw::HidrawHandle;
 use screendock_link::protocol::framing::{frame_message, PictureSize, ReportId, REPORT_SIZE};
 use screendock_link::protocol::inbound::InboundAssembler;
 
-/// Comfortably above the largest single report chunk this crate ever writes, so a socket
-/// buffer sized this way never caps a write on its own.
-const SOCKET_BUFFER_BYTES: libc::c_int = 256 * 1024;
-
-/// Raises a loopback `AF_UNIX`/`SOCK_DGRAM` socket's send and receive buffers past the
-/// platform default. The default is plenty on Linux (around 208 KiB), but on macOS it is only
-/// 2 KiB, well under one `REPORT_SIZE` (4096 byte) chunk - `sendto` on an oversized datagram
-/// fails with `EMSGSIZE` ("Message too long") there instead of ever reaching the dock, a
-/// macOS-only failure this hidraw-node stand-in has no real counterpart for. Best effort: a
-/// failed `setsockopt` is not fatal here, since the OS default already works on Linux.
-fn widen_socket_buffers(sock: &UnixDatagram) {
-    for option in [libc::SO_SNDBUF, libc::SO_RCVBUF] {
-        let value = SOCKET_BUFFER_BYTES;
-        // SAFETY: sock is open for the duration of this call; value is a live, correctly
-        // sized i32 matching the socklen_t passed below.
-        unsafe {
-            libc::setsockopt(
-                sock.as_raw_fd(),
-                libc::SOL_SOCKET,
-                option,
-                &value as *const libc::c_int as *const libc::c_void,
-                std::mem::size_of::<libc::c_int>() as libc::socklen_t,
-            );
-        }
-    }
+/// What the dock thread sends and receives one report through, for one interface (MI_00 or
+/// MI_01). `recv` mirrors a datagram socket's `recv`: it returns `None` on a timeout or an
+/// empty queue exactly as a `WouldBlock`/timed-out `recv` does, which is what lets
+/// [`drain_video`] drain a nonblocking link in a `while let Some(..)` loop and [`run`] poll a
+/// briefly blocking one once per outer loop iteration, unchanged from how the original
+/// `UnixDatagram`-only version of this module worked.
+pub(super) trait DockLink: Send {
+    fn recv(&self, buf: &mut [u8]) -> Option<usize>;
+    fn send(&self, chunk: &[u8]);
 }
 
 impl FakeDockConfig {
@@ -94,6 +78,35 @@ impl Inner {
     }
 }
 
+/// Builds the shared state every backend's `start` wraps in its own thread, so the (fairly
+/// long) `DockState` initializer lives in exactly one place.
+pub(super) fn new_inner(config: FakeDockConfig) -> Arc<Inner> {
+    let now = Instant::now();
+    Arc::new(Inner {
+        state: Mutex::new(DockState {
+            app_known: config.holds_session,
+            sink_started: config.holds_session,
+            edid_pending: false,
+            next_edid: now,
+            next_ready: now + Duration::from_millis(20),
+            next_heartbeat: now,
+            seq: 7730,
+            scheduled: Vec::new(),
+            host_log: Vec::new(),
+            format_violations: 0,
+            allowed_sent_at: None,
+            video: VideoStats::default(),
+            launch_error: false,
+            rejected_size: None,
+            launch_sizes: Vec::new(),
+            drop_after: None,
+            drop_after_launch: None,
+        }),
+        config,
+        stop: AtomicBool::new(false),
+    })
+}
+
 fn pretty(method: &str, params: Option<&str>, seq: u64) -> Vec<u8> {
     let params = params.map_or(String::new(), |p| format!("\t\"params\":\t{p},\n"));
     format!("{{\n\t\"jsonrpc\":\t\"2.0\",\n\t\"method\":\t\"{method}\",\n{params}\t\"jrpcSeq\":\t{seq}\n}}")
@@ -106,80 +119,6 @@ fn pretty_result(id: u64, result: &str, seq: u64) -> Vec<u8> {
 }
 
 impl FakeDock {
-    /// Starts a fake dock and returns the host's MI_00 handle.
-    pub fn spawn(config: FakeDockConfig) -> (Self, HidrawHandle) {
-        let (dock, mi00, _) = Self::start(config, false);
-        (dock, mi00)
-    }
-
-    /// Starts a fake dock that also drains and checks a simulated MI_01. Returns the host's
-    /// MI_00 and MI_01 handles.
-    pub fn spawn_with_video(config: FakeDockConfig) -> (Self, HidrawHandle, HidrawHandle) {
-        let (dock, mi00, mi01) = Self::start(config, true);
-        (dock, mi00, mi01.expect("video requested"))
-    }
-
-    fn start(
-        config: FakeDockConfig,
-        with_video: bool,
-    ) -> (Self, HidrawHandle, Option<HidrawHandle>) {
-        let (host0, dock0) = UnixDatagram::pair().expect("socketpair for MI_00");
-        widen_socket_buffers(&host0);
-        widen_socket_buffers(&dock0);
-        dock0
-            .set_read_timeout(Some(Duration::from_millis(10)))
-            .expect("read timeout");
-        let (host1, dock1) = if with_video {
-            let (h, d) = UnixDatagram::pair().expect("socketpair for MI_01");
-            widen_socket_buffers(&h);
-            widen_socket_buffers(&d);
-            d.set_nonblocking(true).expect("nonblocking MI_01");
-            (Some(h), Some(d))
-        } else {
-            (None, None)
-        };
-        let now = Instant::now();
-        let inner = Arc::new(Inner {
-            state: Mutex::new(DockState {
-                app_known: config.holds_session,
-                sink_started: config.holds_session,
-                edid_pending: false,
-                next_edid: now,
-                next_ready: now + Duration::from_millis(20),
-                next_heartbeat: now,
-                seq: 7730,
-                scheduled: Vec::new(),
-                host_log: Vec::new(),
-                format_violations: 0,
-                allowed_sent_at: None,
-                video: VideoStats::default(),
-                launch_error: false,
-                rejected_size: None,
-                launch_sizes: Vec::new(),
-                drop_after: None,
-                drop_after_launch: None,
-            }),
-            config,
-            stop: AtomicBool::new(false),
-        });
-        let thread_inner = Arc::clone(&inner);
-        let thread = std::thread::Builder::new()
-            .name("fake-dock".into())
-            .spawn(move || run(&thread_inner, &dock0, dock1.as_ref()))
-            .expect("spawn fake dock");
-        let handle = |sock: UnixDatagram, channel| {
-            HidrawHandle::from_file(std::fs::File::from(OwnedFd::from(sock)), channel)
-        };
-        (
-            Self {
-                inner,
-                thread: Some(thread),
-            },
-            handle(host0, ReportId::Control),
-            host1.map(|s| handle(s, ReportId::Video)),
-        )
-    }
-
     /// Every host message so far, as text (heartbeats included), in arrival order.
     pub fn host_texts(&self) -> Vec<String> {
         self.inner
@@ -272,7 +211,7 @@ impl FakeDock {
         self.shutdown();
     }
 
-    fn shutdown(&mut self) {
+    pub(super) fn shutdown(&mut self) {
         self.inner.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
@@ -292,20 +231,22 @@ fn drop_session(state: &mut DockState) {
     state.next_ready = Instant::now();
 }
 
-fn send(sock: &UnixDatagram, state: &mut DockState, payload: &[u8]) {
+fn send<L: DockLink>(sock: &L, state: &mut DockState, payload: &[u8]) {
     let chunks = frame_message(ReportId::Control, PictureSize::zero(), payload);
     for chunk in chunks {
-        // The host may have gone away; that ends the test, not the fake.
-        let _ = sock.send(&chunk);
+        sock.send(&chunk);
     }
     state.seq += 1;
 }
 
-fn run(inner: &Inner, sock: &UnixDatagram, video: Option<&UnixDatagram>) {
+/// Runs the dock's scripted behaviour until `inner.stop` is set: one poll of `sock` (MI_00),
+/// one tick of the timers and scheduled replies, then one drain of `video` (MI_01) if present.
+/// Identical for every backend; only how `sock`/`video` actually move bytes differs.
+pub(super) fn run<L: DockLink>(inner: &Inner, sock: &L, video: Option<&L>) {
     let mut assembler = InboundAssembler::new();
     let mut buf = vec![0u8; REPORT_SIZE * 2];
     while !inner.stop.load(Ordering::Relaxed) {
-        let received = sock.recv(&mut buf).ok();
+        let received = sock.recv(&mut buf);
         let mut state = inner.lock();
         if let Some(n) = received {
             handle_host_report(inner, sock, &mut state, &mut assembler, &buf[..n]);
@@ -317,9 +258,9 @@ fn run(inner: &Inner, sock: &UnixDatagram, video: Option<&UnixDatagram>) {
     }
 }
 
-fn handle_host_report(
+fn handle_host_report<L: DockLink>(
     inner: &Inner,
-    sock: &UnixDatagram,
+    sock: &L,
     state: &mut DockState,
     assembler: &mut InboundAssembler,
     report: &[u8],
@@ -408,7 +349,7 @@ fn handle_host_report(
     let _ = sock;
 }
 
-fn tick(inner: &Inner, sock: &UnixDatagram, state: &mut DockState) {
+fn tick<L: DockLink>(inner: &Inner, sock: &L, state: &mut DockState) {
     let now = Instant::now();
     if let Some(interval) = inner.config.heartbeat_interval {
         if now >= state.next_heartbeat {
@@ -470,8 +411,8 @@ fn tick(inner: &Inner, sock: &UnixDatagram, state: &mut DockState) {
     }
 }
 
-fn drain_video(video: &UnixDatagram, state: &mut DockState, buf: &mut [u8]) {
-    while let Ok(n) = video.recv(buf) {
+fn drain_video<L: DockLink>(video: &L, state: &mut DockState, buf: &mut [u8]) {
+    while let Some(n) = video.recv(buf) {
         let report = &buf[..n];
         state.video.reports += 1;
         let logged = state.host_log.len();

@@ -1,8 +1,15 @@
 use std::time::{Duration, Instant};
 
+// Only the three tests at the bottom of this file that exercise the Unix-only hidraw adapter
+// directly (rather than through FakeDock) need these; see their own cfg(unix) attributes.
+#[cfg(unix)]
 use screendock_link::adapters::transport::hidraw::HidrawHandle;
-use screendock_link::core::session::{Session, SessionError, SessionSettings, SessionState};
-use screendock_link::protocol::framing::{PictureSize, ReportId};
+#[cfg(unix)]
+use screendock_link::core::session::SessionError;
+use screendock_link::core::session::{Session, SessionSettings, SessionState};
+use screendock_link::protocol::framing::PictureSize;
+#[cfg(unix)]
+use screendock_link::protocol::framing::ReportId;
 use screendock_link::protocol::heartbeat::SessionId;
 use screendock_link::protocol::messages;
 use screendock_testkit::fake_dock::{FakeDock, FakeDockConfig, StartedReply};
@@ -325,6 +332,11 @@ fn heartbeat_keeps_its_cadence_independent_of_other_traffic() {
     session.shutdown().unwrap();
 }
 
+// The hidraw adapter itself (`adapters::transport::hidraw`) is cfg(unix) only (see its own
+// doc comment); these three tests open it directly against a plain file rather than through
+// FakeDock, so they stay Unix-only rather than needing a Windows equivalent of a raw hidraw
+// node, which does not exist.
+#[cfg(unix)]
 #[test]
 fn startup_write_failure_is_reported() {
     let dir = tempfile::tempdir().unwrap();
@@ -343,6 +355,7 @@ fn startup_write_failure_is_reported() {
     ));
 }
 
+#[cfg(unix)]
 #[test]
 fn without_handshake_arms_immediately_and_only_heartbeats() {
     let dir = tempfile::tempdir().unwrap();
@@ -362,6 +375,7 @@ fn without_handshake_arms_immediately_and_only_heartbeats() {
     assert_eq!(stats.handshakes, 1);
 }
 
+#[cfg(unix)]
 #[test]
 fn reader_end_of_stream_is_fatal() {
     // A regular file reads as end of stream immediately.

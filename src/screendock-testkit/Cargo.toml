@@ -30,3 +30,9 @@ screendock-capture = { workspace = true, optional = true }
 [features]
 default = []
 linux-display = ["dep:screendock-capture"]
+# fake_dock/windows.rs's in-memory HidDevice stand-in needs screendock-link's hidapi-style
+# transport seam (HidapiHandle, HidDevice, HidDeviceOpener), which only exists behind its
+# transport-hidapi feature; forwarded rather than always-on so a plain `cargo test` of this
+# crate (or of screendock-link, which dev-depends on it) never turns screendock-link's feature
+# on by itself. Only meaningful together with `cfg(windows)`: see fake_dock/mod.rs's gate.
+transport-hidapi = ["screendock-link/transport-hidapi"]

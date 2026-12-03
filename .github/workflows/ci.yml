@@ -210,22 +210,28 @@ jobs:
       - name: Build the link crate with transport-hidapi
         run: cargo build -p screendock-link --features transport-hidapi --verbose
 
+      # Also turns on screendock-testkit's own transport-hidapi feature (forwarded to
+      # screendock-link/transport-hidapi, which is already on above): without it the session
+      # integration tests in screendock-link/tests/session would build against a FakeDock
+      # with no Windows backend at all. See docs/project/decisions.md D-019, D-023, D-024.
       - name: Test the link crate with transport-hidapi
-        run: cargo test -p screendock-link --features transport-hidapi --verbose
+        run: cargo test -p screendock-link --features transport-hidapi,screendock-testkit/transport-hidapi --verbose
 
-      # The test support crate's fake_dock module is cfg(unix) only, so this builds (and runs
-      # its, currently empty on this platform, test suite) without a Windows FakeDock; adding
-      # one is tracked as a follow-up, not implemented here (see docs/project/decisions.md
-      # D-019).
+      # The test support crate's fake_dock module builds a Windows FakeDock (an in-memory
+      # duplex over HidapiHandle) only with its own transport-hidapi feature on; see
+      # fake_dock/mod.rs and docs/project/decisions.md D-024.
       - name: Build the test support crate
-        run: cargo build -p screendock-testkit --verbose
+        run: cargo build -p screendock-testkit --features transport-hidapi --verbose
 
       - name: Test the test support crate
-        run: cargo test -p screendock-testkit --verbose
+        run: cargo test -p screendock-testkit --features transport-hidapi --verbose
 
       # Warnings are errors, same rule as the Linux jobs above.
       - name: Lint the link crate with transport-hidapi
-        run: cargo clippy -p screendock-link --all-targets --features transport-hidapi -- -D warnings
+        run: cargo clippy -p screendock-link --all-targets --features transport-hidapi,screendock-testkit/transport-hidapi -- -D warnings
+
+      - name: Lint the test support crate with transport-hidapi
+        run: cargo clippy -p screendock-testkit --all-targets --features transport-hidapi -- -D warnings
 
   # Media Foundation H.264 encoder (feature encode-mf): a separate job from the one above so a
   # failure here never blocks the hidapi transport job, and the other way around. The real
