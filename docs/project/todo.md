@@ -1,6 +1,6 @@
 # TODO
 
-Updated: 2026-12-03 15:36 UTC by orchestrator. Last handover: [2026-12-03-1536.md](handovers/2026-12-03-1536.md). Done versus open reconciliation for the old todo: same handover and [ledger.md](ledger.md).
+Updated: 2026-12-03 16:44 UTC by orchestrator. Last handover: [2026-12-03-1644.md](handovers/2026-12-03-1644.md). Done versus open reconciliation for the old todo: same handover and [ledger.md](ledger.md).
 
 Functional means: the hub runs on the dock on Linux, shows widgets, survives unplug and replug, and is editable live. A tick means verified live, with evidence in a handover.
 
@@ -10,9 +10,10 @@ Functional means: the hub runs on the dock on Linux, shows widgets, survives unp
 
 ## Next (ordered)
 
-- [ ] P-001-T5 Port the widget renderer lane into the workspace. [agent] blocked by P-001-T3, P-001-T4
-- [ ] P-001-T6 Port the data sources lane into the workspace. [agent] blocked by P-001-T3, P-001-T4
-- [ ] P-001-T7 Port the editor core lane into the workspace. [agent] blocked by P-001-T3, P-001-T4
+- [ ] P-001-T55 Document the ffmpeg 8 and RPM Fusion runtime requirement of the packages in the install page. [agent] [none] [offline] plan: [P-001-hub](plans/P-001-hub/remaining-tasks.md)
+- [ ] P-001-T5 Port the widget renderer lane into the workspace. [agent] blocked by P-001-T3
+- [ ] P-001-T6 Port the data sources lane into the workspace. [agent] blocked by P-001-T3
+- [ ] P-001-T7 Port the editor core lane into the workspace. [agent] blocked by P-001-T3
 
 ## Waiting on owner
 

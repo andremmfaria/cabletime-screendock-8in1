@@ -62,6 +62,7 @@ Honest tiering of what "offline" means here, because the three levels are easy t
 | P-001-T44 | 6.4 | macOS now-playing placeholder, LaunchAgent autostart, single instance lock file, tray on the main thread (offline) | T42 | app-only | [offline] [macos] [ci] |
 | P-001-T45 | 6.5 | Unsigned app bundle or dmg, built as a CI artifact (offline) | T44 | app-only | [offline] [macos] [ci] |
 | P-001-T51 | new | Restrict the Windows control named pipe to the current user's SID instead of the default security descriptor (D-019, D-023); done | T36 | app-only | [offline] [windows] |
+| P-001-T55 | new | Document the runtime library requirement of the packages (`libavcodec62` from ffmpeg 8 on Debian family, RPM Fusion `ffmpeg-libs` on Fedora) in the install page and, if feasible, state the supported distribution releases | none | none | [offline] |
 | P-001-T54 | new | Windows FakeDock for screendock-testkit, an in-memory duplex HidDevice, so screendock-link and a future screendock-hub's session-level tests can run on windows-latest (D-019's other deferred half, D-024); done | T36 | app-only | [offline] [windows] |
 
 Work in progress limit applies: at most 5 items in a todo.md Now section, one dock-needed task actively in flight at a time, since H tasks are parent only and never delegated.
