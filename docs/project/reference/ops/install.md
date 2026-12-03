@@ -35,7 +35,7 @@ sudo usermod -aG screendock "$USER"
 For a build from source also install the rule:
 
 ```text
-sudo cp deploy/99-screendock.rules /etc/udev/rules.d/99-screendock.rules
+sudo cp src/screendockd/packaging/99-screendock.rules /etc/udev/rules.d/99-screendock.rules
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
@@ -101,7 +101,7 @@ To run a build from source as a service, install the binary to `~/.local/bin` an
 ```text
 install -Dm755 src/target/release/screendockd ~/.local/bin/screendockd
 mkdir -p ~/.config/systemd/user
-sed 's#/usr/bin/screendockd#%h/.local/bin/screendockd#' deploy/screendockd.service > ~/.config/systemd/user/screendockd.service
+sed 's#/usr/bin/screendockd#%h/.local/bin/screendockd#' src/screendockd/packaging/screendockd.service > ~/.config/systemd/user/screendockd.service
 systemctl --user daemon-reload
 systemctl --user enable --now screendockd.service
 ```

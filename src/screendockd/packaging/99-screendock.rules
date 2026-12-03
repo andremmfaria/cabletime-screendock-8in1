@@ -1,4 +1,4 @@
-# deploy/99-screendock.rules
+# src/screendockd/packaging/99-screendock.rules
 # Packages install this to the udev rules directory; from source copy it to /etc/udev/rules.d/.
 # Grants the 'screendock' group read/write access to this device's HID interfaces only
 # (not MI_02/MI_04, which are stock Audio/Mass-Storage class devices and need no special rule).

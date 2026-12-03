@@ -5,9 +5,10 @@
 # - systemd-analyze verify of the three units against a root that holds the launchers
 # usage: deploy/check-deploy.sh [root]
 #   With a root (for example an extracted package) the units and launchers are taken from it.
-#   Without one, a temporary root is built from the files in deploy/.
+#   Without one, a temporary root is built from the files in src/screendockd/packaging/.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+packaging=$(cd "$here/../src/screendockd/packaging" && pwd)
 fail=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
@@ -24,14 +25,14 @@ if [ -z "$root" ]; then
     trap 'rm -rf "$tmp"' EXIT
     root=$tmp
     mkdir -p "$root/usr/lib/systemd/system" "$root/usr/libexec/screendockd" "$root/usr/bin" "$root/lib/udev/rules.d"
-    cp "$here"/screendock-xorg.service "$here"/screendock-terminal.service "$here"/screendockd-system.service \
+    cp "$packaging"/screendock-xorg.service "$packaging"/screendock-terminal.service "$packaging"/screendockd-system.service \
         "$root/usr/lib/systemd/system/"
-    cp "$here"/libexec/* "$root/usr/libexec/screendockd/"
+    cp "$packaging"/libexec/* "$root/usr/libexec/screendockd/"
     for binary in screendockd screendockctl; do
         printf '#!/bin/sh\n' >"$root/usr/bin/$binary"
         chmod 755 "$root/usr/bin/$binary"
     done
-    cp "$here"/98-screendock-system.rules "$here"/99-screendock.rules "$root/lib/udev/rules.d/"
+    cp "$packaging"/98-screendock-system.rules "$packaging"/99-screendock.rules "$root/lib/udev/rules.d/"
 fi
 
 libexec=$root/usr/libexec/screendockd

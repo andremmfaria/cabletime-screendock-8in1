@@ -107,12 +107,9 @@ mod tests {
     /// is held, or a refused daemon restarts every two seconds until systemd gives up.
     #[test]
     fn both_shipped_units_stop_restarting_on_the_busy_exit_status() {
-        let deploy = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("deploy");
+        let packaging = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packaging");
         for unit in ["screendockd.service", "screendockd-system.service"] {
-            let text = std::fs::read_to_string(deploy.join(unit)).unwrap();
+            let text = std::fs::read_to_string(packaging.join(unit)).unwrap();
             let line = format!("RestartPreventExitStatus={EXIT_DOCK_BUSY}");
             assert!(
                 text.lines().any(|l| l.trim() == line),

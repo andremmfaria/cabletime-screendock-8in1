@@ -106,7 +106,7 @@ Mechanism code moves bytes and calls the system; policy code decides what they m
 | Command line | `clap` (derive), `anyhow` at the boundary, `thiserror` in libraries |
 | Signals and CPU time | `signal-hook`, `libc` (`getrusage`) |
 | Images | `png` for the `capture` command |
-| Packaging | `cargo-deb`, `cargo-generate-rpm`, systemd user unit, udev rule `deploy/99-screendock.rules` |
+| Packaging | `cargo-deb`, `cargo-generate-rpm`, systemd user unit, udev rule `src/screendockd/packaging/99-screendock.rules` |
 | CI | GitHub Actions: `ci.yml`, `tag-release.yml` (tags the version and calls `package.yml`), `package.yml` |
 
 Cargo features: `tools` (default), `capture-wayland` and `encode-ffmpeg`; see [architecture.md](architecture.md#cargo-features).

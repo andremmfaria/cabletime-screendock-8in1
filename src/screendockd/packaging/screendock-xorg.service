@@ -1,4 +1,4 @@
-# deploy/screendock-xorg.service
+# src/screendockd/packaging/screendock-xorg.service
 # System service: X server with the dummy video driver for the dock terminal. It is bound to the
 # dock's device unit (see 98-screendock-system.rules), so it runs only while the dock is plugged
 # in and stops on unplug. Packages install it to /usr/lib/systemd/system/.

@@ -29,4 +29,5 @@ Documentation for `screendockd`, an independent, unofficial Linux userspace driv
 | [security-assessment.md](device/security-assessment.md) | Security assessment of the vendor software |
 | [reviews-and-caveats.md](device/reviews-and-caveats.md) | Reviews and caveats |
 | [sources.md](device/sources.md) | Sources |
+| [windows-vendor-driver-runbook.md](ops/windows-vendor-driver-runbook.md) | Disabling and restoring the Windows vendor service/app so the hub can own the HID interface, unverified until the live check |
 | [research/](../research/) | Protocol research, including the full protocol specification |

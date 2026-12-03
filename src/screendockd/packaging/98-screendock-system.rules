@@ -1,4 +1,4 @@
-# deploy/98-screendock-system.rules
+# src/screendockd/packaging/98-screendock-system.rules
 # Starts the system terminal when the dock is plugged in and stops it when it is unplugged.
 # The first rule marks the hidraw node of USB interface 0 (kernel name "<port>:1.0"); the second
 # confirms the vendor and product on the USB device. They are separate rules because every

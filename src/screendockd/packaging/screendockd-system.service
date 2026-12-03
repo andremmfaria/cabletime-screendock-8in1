@@ -1,4 +1,4 @@
-# deploy/screendockd-system.service
+# src/screendockd/packaging/screendockd-system.service
 # System instance of the daemon: mirrors the dock terminal's X display (:70) to the dock. It runs
 # as the unprivileged screendock user, which has read and write access to the dock's hidraw nodes
 # through 99-screendock.rules. Its control socket is /run/screendockd/screendockd/control.sock.

@@ -35,7 +35,7 @@
 //!    handles the XDG spec's defaulting/override rules correctly, including on platforms where
 //!    the convention differs). This is the real per-user installed-system path: the existing
 //!    `[package.metadata.deb]`/`[package.metadata.generate-rpm]` asset lists in
-//!    `src/screendockd/Cargo.toml` ship `deploy/screendockd.service` as a **per-user** systemd
+//!    `src/screendockd/Cargo.toml` ship `packaging/screendockd.service` as a **per-user** systemd
 //!    unit (`usr/lib/systemd/user/`), not a system unit - so the natural "installed" config
 //!    home is the user's own XDG config dir, not a single shared system file.
 //! 3. **`/etc/screendockd/screendock_cfg.toml`** - a system-wide default/template. This exists

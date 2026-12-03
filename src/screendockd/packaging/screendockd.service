@@ -1,4 +1,4 @@
-# deploy/screendockd.service
+# src/screendockd/packaging/screendockd.service
 # Per-user service: no root is needed to run it, matching the udev rule's group-based access.
 # The .deb and .rpm install it to /usr/lib/systemd/user/screendockd.service. For a build from
 # source, copy it to ~/.config/systemd/user/ and point ExecStart at the installed binary.

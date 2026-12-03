@@ -1,4 +1,4 @@
-# deploy/screendock-terminal.service
+# src/screendockd/packaging/screendock-terminal.service
 # System service: a login prompt on the dock panel. xterm runs /bin/login as root on the dock's X
 # display and restarts after each logout so the prompt returns. Started by
 # 98-screendock-system.rules on plug and stopped with screendock-xorg.service on unplug.

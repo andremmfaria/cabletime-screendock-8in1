@@ -97,12 +97,12 @@ Discovery runs only when a node needed by the command was not given on the comma
 
 ## Permissions
 
-The dock's hidraw nodes need to be readable and writable by the user running the daemon. `deploy/99-screendock.rules` grants the `screendock` group access to the dock's hidraw nodes. Install it to `/etc/udev/rules.d/`, create the group, add the user, and reload:
+The dock's hidraw nodes need to be readable and writable by the user running the daemon. `src/screendockd/packaging/99-screendock.rules` grants the `screendock` group access to the dock's hidraw nodes. Install it to `/etc/udev/rules.d/`, create the group, add the user, and reload:
 
 ```text
 sudo groupadd --system screendock
 sudo usermod -aG screendock "$USER"
-sudo cp deploy/99-screendock.rules /etc/udev/rules.d/
+sudo cp src/screendockd/packaging/99-screendock.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 

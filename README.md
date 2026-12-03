@@ -49,12 +49,12 @@ After a package install, plugging in the dock starts three system services: an X
 
 ## Permissions: udev rule and group
 
-`deploy/99-screendock.rules` gives the `screendock` group read and write access to the dock's hidraw nodes (and tags them `uaccess` for the active local seat). Packages already install the rule. From source, install it by hand. Then create the group, add your user, and reload udev:
+`src/screendockd/packaging/99-screendock.rules` gives the `screendock` group read and write access to the dock's hidraw nodes (and tags them `uaccess` for the active local seat). Packages already install the rule. From source, install it by hand. Then create the group, add your user, and reload udev:
 
 ```text
 sudo groupadd --system screendock
 sudo usermod -aG screendock "$USER"
-sudo cp deploy/99-screendock.rules /etc/udev/rules.d/99-screendock.rules
+sudo cp src/screendockd/packaging/99-screendock.rules /etc/udev/rules.d/99-screendock.rules
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
@@ -76,7 +76,7 @@ The unit runs `/usr/bin/screendockd run`, restarts it on failure, reloads the co
 ```text
 install -Dm755 src/target/release/screendockd ~/.local/bin/screendockd
 mkdir -p ~/.config/systemd/user
-sed 's#/usr/bin/screendockd#%h/.local/bin/screendockd#' deploy/screendockd.service > ~/.config/systemd/user/screendockd.service
+sed 's#/usr/bin/screendockd#%h/.local/bin/screendockd#' src/screendockd/packaging/screendockd.service > ~/.config/systemd/user/screendockd.service
 systemctl --user daemon-reload
 systemctl --user enable --now screendockd.service
 ```
