@@ -8,5 +8,6 @@ One line per handover, oldest first. File names are the UTC time of the last com
 - [2026-12-03-0917.md](2026-12-03-0917.md): baseline handover for the move to `docs/project/`, done versus open reconciliation of the legacy todo, new todo, ledger and decisions.
 - [2026-12-03-0957.md](2026-12-03-0957.md): packaging moved into the screendockd crate, Windows vendor driver runbook written, CI green on the docs commit.
 - [2026-12-03-1032.md](2026-12-03-1032.md): documentation sweep and the Windows HID transport adapter with its CI job.
+- [2026-12-03-1536.md](2026-12-03-1536.md): upgrade check, Windows and macOS offline tracks complete, CI jobs green, blocked on the panel smoke test.
 
 Note: 2026-12-02-1712-a.md and 2026-12-02-1712-b.md share a last-commit timestamp (both were added in the same commit, faef31d). The `-a`/`-b` suffix orders them by session content (first handover, second handover), following the existing repo convention of suffixing a same-day second handover.
