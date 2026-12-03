@@ -15,6 +15,7 @@
 pub mod config;
 pub mod nv12;
 pub mod parameter_sets;
+pub mod psnr;
 pub mod types;
 
 pub use self::types::ParameterSetCache;

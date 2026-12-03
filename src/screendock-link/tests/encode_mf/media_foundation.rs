@@ -8,10 +8,14 @@
 //! always ships the software Microsoft H.264 Video Encoder MFT, so an empty or all-failing
 //! list means something is wrong with the job, not with the encoder.
 //!
-//! A full decode of the produced stream and a PSNR check against the source frames is tracked
-//! as P-001-T52 (see `docs/project/plans/P-001-hub/remaining-tasks.md`); this test only checks
-//! the message shape and the parameter sets.
+//! A decode of the produced stream with the Media Foundation H.264 decoder MFT and a PSNR
+//! check against the source frames, on the Y plane, lives in
+//! `decoded_output_matches_the_source_above_the_psnr_threshold` below (decoder helper in
+//! `decode.rs`, the pure PSNR arithmetic in
+//! `screendock_link::adapters::encode::common::psnr`).
 
+use screendock_link::adapters::encode::common::nv12::frame_to_nv12;
+use screendock_link::adapters::encode::common::psnr::psnr;
 use screendock_link::adapters::encode::media_foundation::MediaFoundationEncoder;
 use screendock_link::ports::encode::{Encoder, EncoderSettings, VideoMessage};
 use screendock_link::ports::frame_source::{Frame, PixelFormat};
@@ -19,9 +23,20 @@ use screendock_link::protocol::annexb::split_nals;
 use screendock_link::protocol::display::{DisplayGeometry, Orientation};
 use screendock_link::utils::config::X264Preset;
 
+use crate::decode::Mf264Decoder;
+
 const WIDTH: u32 = 640;
 const HEIGHT: u32 = 360;
 const FRAMES: usize = 30;
+/// 30 dB is the usual "visibly compressed but not broken" floor PSNR literature uses for lossy
+/// video (high quality broadcast/streaming H.264 is typically 35 to 45 dB; this crate's CBR
+/// bitrate for a 640x360 test stream is deliberately modest, and a wrong decode, a swapped
+/// plane, or a badly built NV12 buffer would land far below this, not just slightly under it).
+const PSNR_THRESHOLD_DB: f64 = 30.0;
+/// Side length, in pixels, of the static block `synthetic_frame` draws in one corner: content
+/// that never moves gives the decoder something unambiguous to reproduce exactly, next to the
+/// moving gradient that exercises real motion.
+const STATIC_BLOCK_SIZE: usize = 64;
 
 fn settings() -> EncoderSettings {
     EncoderSettings {
@@ -37,16 +52,24 @@ fn settings() -> EncoderSettings {
     }
 }
 
-/// A moving gradient, matching the pattern the `encode-ffmpeg` tests use.
+/// A moving gradient (matching the pattern the `encode-ffmpeg` tests use) plus a static block
+/// of fixed color in the top-left corner that never changes across frames, so the decode and
+/// PSNR check exercises both real motion and content the encoder should reproduce exactly.
 fn synthetic_frame(n: usize) -> Frame {
     let stride = WIDTH as usize * 4;
     let mut data = vec![0u8; stride * HEIGHT as usize];
     for y in 0..HEIGHT as usize {
         for x in 0..WIDTH as usize {
             let at = y * stride + x * 4;
-            data[at] = ((x + n * 8) % 256) as u8;
-            data[at + 1] = ((y + n * 4) % 256) as u8;
-            data[at + 2] = ((x + y) % 256) as u8;
+            if x < STATIC_BLOCK_SIZE && y < STATIC_BLOCK_SIZE {
+                data[at] = 20;
+                data[at + 1] = 200;
+                data[at + 2] = 60;
+            } else {
+                data[at] = ((x + n * 8) % 256) as u8;
+                data[at + 1] = ((y + n * 4) % 256) as u8;
+                data[at + 2] = ((x + y) % 256) as u8;
+            }
             data[at + 3] = 255;
         }
     }
@@ -114,5 +137,54 @@ fn every_message_is_non_empty_annex_b() {
             // was not Annex-B at all.
             split_nals(message.as_bytes()).expect("message must be Annex-B");
         }
+    }
+}
+
+/// The Y plane of `frame`, using the same BT.601 conversion the encoder's own NV12 input
+/// uses (`frame_to_nv12`'s luma plane is the first `width * height` bytes), so the source side
+/// of the PSNR comparison is derived exactly the way the encoder saw it.
+fn source_luma(frame: &Frame) -> Vec<u8> {
+    let plane_size = (frame.width * frame.height) as usize;
+    frame_to_nv12(frame)[..plane_size].to_vec()
+}
+
+#[test]
+fn decoded_output_matches_the_source_above_the_psnr_threshold() {
+    let mut encoder = open_or_fail_loudly();
+    let mut decoder = Mf264Decoder::new(WIDTH, HEIGHT);
+
+    let plane_size = (WIDTH * HEIGHT) as usize;
+    let mut source_lumas = Vec::with_capacity(FRAMES);
+    let mut decoded_frames = Vec::with_capacity(FRAMES);
+
+    for n in 0..FRAMES {
+        let frame = synthetic_frame(n);
+        source_lumas.push(source_luma(&frame));
+        for message in encoder.encode(&frame).expect("encode") {
+            decoded_frames.extend(decoder.feed(message.as_bytes()));
+        }
+    }
+    decoded_frames.extend(decoder.drain());
+
+    assert_eq!(
+        decoded_frames.len(),
+        FRAMES,
+        "expected one decoded frame per source frame (decoder buffering delays a frame, it \
+         never drops one once drain() has run), got {} decoded for {FRAMES} source frames",
+        decoded_frames.len()
+    );
+
+    for (n, (source_y, decoded)) in source_lumas.iter().zip(&decoded_frames).enumerate() {
+        assert!(
+            decoded.len() >= plane_size,
+            "frame {n}: decoded NV12 buffer is {} bytes, smaller than the {plane_size} byte Y plane",
+            decoded.len()
+        );
+        let decoded_y = &decoded[..plane_size];
+        let value = psnr(source_y, decoded_y);
+        assert!(
+            value >= PSNR_THRESHOLD_DB,
+            "frame {n}: PSNR {value:.2} dB is below the {PSNR_THRESHOLD_DB} dB threshold"
+        );
     }
 }
