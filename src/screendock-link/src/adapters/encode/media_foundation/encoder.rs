@@ -11,7 +11,8 @@
 use std::mem::ManuallyDrop;
 use std::sync::OnceLock;
 
-use windows::core::Interface;
+use windows::core::{Interface, GUID};
+use windows::Win32::Foundation::{E_INVALIDARG, E_NOTIMPL};
 use windows::Win32::Media::MediaFoundation::{
     eAVEncCommonRateControlMode_CBR, CODECAPI_AVEncCommonLowLatency,
     CODECAPI_AVEncCommonMaxBitRate, CODECAPI_AVEncCommonMeanBitRate,
@@ -22,8 +23,9 @@ use windows::Win32::Media::MediaFoundation::{
     MFVideoInterlace_Progressive, MFSTARTUP_FULL, MFT_CATEGORY_VIDEO_ENCODER,
     MFT_ENUM_FLAG_HARDWARE, MFT_ENUM_FLAG_SORTANDFILTER, MFT_ENUM_FLAG_SYNCMFT,
     MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, MFT_MESSAGE_NOTIFY_START_OF_STREAM, MFT_OUTPUT_DATA_BUFFER,
-    MFT_OUTPUT_STREAM_PROVIDES_SAMPLES, MF_E_TRANSFORM_NEED_MORE_INPUT, MF_MT_AVG_BITRATE,
-    MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE,
+    MFT_OUTPUT_STREAM_PROVIDES_SAMPLES, MF_E_TRANSFORM_NEED_MORE_INPUT, MF_LOW_LATENCY,
+    MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE,
+    MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE,
 };
 use windows::Win32::System::Variant::{VARIANT, VARIANT_0_0, VT_BOOL, VT_UI4};
 
@@ -196,6 +198,13 @@ fn input_media_type(config: &MfEncoderConfig) -> Result<IMFMediaType, EncodeErro
         media_type
             .SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_NV12)
             .map_err(|e| setup_err("input SetGUID subtype", e))?;
+        // The row pitch of the NV12 buffer `nv12::frame_to_nv12` builds: tightly packed, one
+        // byte per luma sample and per chroma sample pair, so the pitch equals the width in
+        // bytes. Not fatal if the transform refuses it: it is the same value Media Foundation
+        // would otherwise infer from the frame size on its own.
+        if let Err(e) = media_type.SetUINT32(&MF_MT_DEFAULT_STRIDE, config.width) {
+            tracing::debug!(error = %e, "MF_MT_DEFAULT_STRIDE unsupported, relying on the inferred default");
+        }
         set_frame_size_and_rate(&media_type, config)?;
         Ok(media_type)
     }
@@ -245,16 +254,81 @@ fn set_frame_size_and_rate(
     Ok(())
 }
 
-/// Applies the low latency CBR codec properties this crate always asks for.
-fn configure_codec_api(
-    transform: &IMFTransform,
-    config: &MfEncoderConfig,
-) -> Result<(), EncodeError> {
+/// A human-readable name for the `CODECAPI_AVEnc*` properties this module sets, so a debug
+/// log reads as a property name instead of a bare GUID.
+fn describe_codec_api_guid(api: &GUID) -> &'static str {
+    match *api {
+        g if g == CODECAPI_AVEncCommonRateControlMode => "CODECAPI_AVEncCommonRateControlMode",
+        g if g == CODECAPI_AVEncCommonMeanBitRate => "CODECAPI_AVEncCommonMeanBitRate",
+        g if g == CODECAPI_AVEncCommonMaxBitRate => "CODECAPI_AVEncCommonMaxBitRate",
+        g if g == CODECAPI_AVEncMPVGOPSize => "CODECAPI_AVEncMPVGOPSize",
+        g if g == CODECAPI_AVEncCommonLowLatency => "CODECAPI_AVEncCommonLowLatency",
+        g if g == CODECAPI_AVEncVideoForceKeyFrame => "CODECAPI_AVEncVideoForceKeyFrame",
+        _ => "<unnamed CODECAPI property>",
+    }
+}
+
+/// Sets one `ICodecAPI` property, never failing the caller: these are tuning hints, not
+/// requirements, and not every MFT implements every one (the software Microsoft H.264 Video
+/// Encoder MFT, confirmed on `windows-latest` CI, returns `E_NOTIMPL` for
+/// `CODECAPI_AVEncCommonLowLatency`). `E_NOTIMPL` and `E_INVALIDARG` are logged as "this MFT
+/// does not support it"; any other error is logged too, but is still not treated as fatal,
+/// because only the input/output media types this encoder cannot run without stay fatal (see
+/// [`MediaFoundationEncoder::new`]). The property name and the exact `HRESULT` are both in the
+/// log line either way.
+fn try_set_codec_value(codec_api: &ICodecAPI, api: &GUID, value: &VARIANT) {
+    // SAFETY: `SetValue` is a documented ICodecAPI method; `value` is a fully initialized
+    // VARIANT this module built, never read back from the transform.
+    let result = unsafe { codec_api.SetValue(api, value) };
+    if let Err(e) = result {
+        let property = describe_codec_api_guid(api);
+        if e.code() == E_NOTIMPL || e.code() == E_INVALIDARG {
+            tracing::debug!(
+                property,
+                hresult = %e.code(),
+                "this encoder MFT does not support this codec API property, continuing without it"
+            );
+        } else {
+            tracing::debug!(
+                property,
+                hresult = %e.code(),
+                error = %e,
+                "ICodecAPI::SetValue failed for a tuning property, continuing without it"
+            );
+        }
+    }
+}
+
+/// Applies the low latency CBR codec properties this crate always asks for, and the
+/// `MF_LOW_LATENCY` transform attribute (the same GUID value as
+/// `CODECAPI_AVLowLatencyMode`, set on the transform's own attribute store rather than
+/// through `ICodecAPI`). Every one of these is a tuning hint: an MFT that does not support a
+/// given property keeps its own default for it instead of failing the whole encoder (see
+/// [`try_set_codec_value`]); only setting the input/output media types is fatal.
+fn configure_codec_api(transform: &IMFTransform, config: &MfEncoderConfig) {
+    // SAFETY: documented IMFTransform method; the attribute store, when present, is set once
+    // here and never read back.
+    match unsafe { transform.GetAttributes() } {
+        Ok(attributes) => {
+            // SAFETY: documented IMFAttributes setter.
+            if let Err(e) = unsafe { attributes.SetUINT32(&MF_LOW_LATENCY, 1) } {
+                tracing::debug!(error = %e, "MF_LOW_LATENCY attribute unsupported, continuing without it");
+            }
+        }
+        Err(e) => {
+            tracing::debug!(error = %e, "this transform has no attribute store, continuing without MF_LOW_LATENCY");
+        }
+    }
+
     // SAFETY: `cast` is the documented way to QueryInterface a COM object for another
-    // interface it implements; every encoder MFT implements `ICodecAPI`.
-    let codec_api: ICodecAPI = transform
-        .cast()
-        .map_err(|e| setup_err("QueryInterface ICodecAPI", e))?;
+    // interface it implements.
+    let codec_api: ICodecAPI = match transform.cast() {
+        Ok(api) => api,
+        Err(e) => {
+            tracing::debug!(error = %e, "ICodecAPI unavailable, keeping this transform's default rate control");
+            return;
+        }
+    };
     let sets = [
         (
             CODECAPI_AVEncCommonRateControlMode,
@@ -275,25 +349,28 @@ fn configure_codec_api(
         ),
     ];
     for (api, value) in &sets {
-        // SAFETY: `SetValue` is a documented ICodecAPI method; every property above is one
-        // this crate sets with a value, never read back from the transform.
-        unsafe { codec_api.SetValue(api, value) }
-            .map_err(|e| setup_err(&format!("ICodecAPI::SetValue {api:?}"), e))?;
+        try_set_codec_value(&codec_api, api, value);
     }
-    Ok(())
 }
 
-/// Asks the codec API for a forced keyframe on the next sample. Some MFTs honour this
-/// per-sample property instead of (or alongside) `MFSampleExtension_CleanPoint` on the input
-/// sample, so both are set by [`MediaFoundationEncoder::encode`].
-fn request_keyframe_via_codec_api(transform: &IMFTransform) -> Result<(), EncodeError> {
-    let codec_api: ICodecAPI = transform
-        .cast()
-        .map_err(|e| setup_err("QueryInterface ICodecAPI", e))?;
-    // SAFETY: documented ICodecAPI method; the value is ignored by this property (a
-    // `VT_EMPTY`-equivalent trigger), matching the Win32 H.264 encoder documentation.
-    unsafe { codec_api.SetValue(&CODECAPI_AVEncVideoForceKeyFrame, &bool_variant(true)) }
-        .map_err(|e| setup_err("ICodecAPI::SetValue ForceKeyFrame", e))
+/// Asks the codec API for a forced keyframe on the next sample. Best effort, like every other
+/// codec API property: the very first sample a freshly opened MFT emits is already an IDR with
+/// its parameter sets by Media Foundation convention, so a host where this property is
+/// unsupported still passes the "first message is a keyframe" check, just without the ability
+/// to force a keyframe again later.
+fn request_keyframe_via_codec_api(transform: &IMFTransform) {
+    let codec_api: ICodecAPI = match transform.cast() {
+        Ok(api) => api,
+        Err(e) => {
+            tracing::debug!(error = %e, "ICodecAPI unavailable, cannot force a keyframe");
+            return;
+        }
+    };
+    try_set_codec_value(
+        &codec_api,
+        &CODECAPI_AVEncVideoForceKeyFrame,
+        &bool_variant(true),
+    );
 }
 
 impl MediaFoundationEncoder {
@@ -317,7 +394,7 @@ impl MediaFoundationEncoder {
         unsafe { transform.SetInputType(0, &in_type, 0) }
             .map_err(|e| setup_err("SetInputType", e))?;
 
-        configure_codec_api(&transform, &config)?;
+        configure_codec_api(&transform, &config);
 
         // SAFETY: documented IMFTransform lifecycle messages; both take no payload.
         unsafe {
@@ -481,7 +558,7 @@ impl Encoder for MediaFoundationEncoder {
     fn encode(&mut self, frame: &Frame) -> Result<Vec<VideoMessage>, EncodeError> {
         let nv12 = frame_to_nv12(frame);
         if std::mem::take(&mut self.force_keyframe) {
-            request_keyframe_via_codec_api(&self.transform)?;
+            request_keyframe_via_codec_api(&self.transform);
         }
         let sample = self.sample_for(&nv12)?;
         self.pts_100ns += self.config.sample_duration_100ns;
@@ -506,25 +583,25 @@ impl Encoder for MediaFoundationEncoder {
         }
         self.config.mean_bitrate = rate.bitrate_kbps.saturating_mul(1000);
         self.config.max_bitrate = self.config.mean_bitrate;
-        let codec_api: ICodecAPI = self
-            .transform
-            .cast()
-            .map_err(|e| setup_err("QueryInterface ICodecAPI", e))?;
-        // SAFETY: documented ICodecAPI method; both properties were already set once in
-        // `configure_codec_api` and are being updated with a new value here.
-        unsafe {
-            codec_api
-                .SetValue(
+        // Best effort, like every other codec API property (see `try_set_codec_value`): a
+        // transform that refuses these keeps encoding at its previous rate instead of this
+        // call failing outright.
+        match self.transform.cast::<ICodecAPI>() {
+            Ok(codec_api) => {
+                try_set_codec_value(
+                    &codec_api,
                     &CODECAPI_AVEncCommonMeanBitRate,
                     &u32_variant(self.config.mean_bitrate),
-                )
-                .map_err(|e| setup_err("ICodecAPI::SetValue mean bitrate", e))?;
-            codec_api
-                .SetValue(
+                );
+                try_set_codec_value(
+                    &codec_api,
                     &CODECAPI_AVEncCommonMaxBitRate,
                     &u32_variant(self.config.max_bitrate),
-                )
-                .map_err(|e| setup_err("ICodecAPI::SetValue max bitrate", e))?;
+                );
+            }
+            Err(e) => {
+                tracing::debug!(error = %e, "ICodecAPI unavailable, cannot change the live bit rate");
+            }
         }
         Ok(())
     }
