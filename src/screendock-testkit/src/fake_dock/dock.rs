@@ -12,7 +12,7 @@
 //! This is test support shared by the integration tests and dry runs of every crate; nothing
 //! in a shipped build uses it.
 
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::net::UnixDatagram;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -25,6 +25,33 @@ use super::types::{FakeDock, FakeDockConfig, StartedReply, VideoStats};
 use screendock_link::adapters::transport::hidraw::HidrawHandle;
 use screendock_link::protocol::framing::{frame_message, PictureSize, ReportId, REPORT_SIZE};
 use screendock_link::protocol::inbound::InboundAssembler;
+
+/// Comfortably above the largest single report chunk this crate ever writes, so a socket
+/// buffer sized this way never caps a write on its own.
+const SOCKET_BUFFER_BYTES: libc::c_int = 256 * 1024;
+
+/// Raises a loopback `AF_UNIX`/`SOCK_DGRAM` socket's send and receive buffers past the
+/// platform default. The default is plenty on Linux (around 208 KiB), but on macOS it is only
+/// 2 KiB, well under one `REPORT_SIZE` (4096 byte) chunk - `sendto` on an oversized datagram
+/// fails with `EMSGSIZE` ("Message too long") there instead of ever reaching the dock, a
+/// macOS-only failure this hidraw-node stand-in has no real counterpart for. Best effort: a
+/// failed `setsockopt` is not fatal here, since the OS default already works on Linux.
+fn widen_socket_buffers(sock: &UnixDatagram) {
+    for option in [libc::SO_SNDBUF, libc::SO_RCVBUF] {
+        let value = SOCKET_BUFFER_BYTES;
+        // SAFETY: sock is open for the duration of this call; value is a live, correctly
+        // sized i32 matching the socklen_t passed below.
+        unsafe {
+            libc::setsockopt(
+                sock.as_raw_fd(),
+                libc::SOL_SOCKET,
+                option,
+                &value as *const libc::c_int as *const libc::c_void,
+                std::mem::size_of::<libc::c_int>() as libc::socklen_t,
+            );
+        }
+    }
+}
 
 impl FakeDockConfig {
     /// A freshly plugged dock: announces ready, answers everything.
@@ -97,11 +124,15 @@ impl FakeDock {
         with_video: bool,
     ) -> (Self, HidrawHandle, Option<HidrawHandle>) {
         let (host0, dock0) = UnixDatagram::pair().expect("socketpair for MI_00");
+        widen_socket_buffers(&host0);
+        widen_socket_buffers(&dock0);
         dock0
             .set_read_timeout(Some(Duration::from_millis(10)))
             .expect("read timeout");
         let (host1, dock1) = if with_video {
             let (h, d) = UnixDatagram::pair().expect("socketpair for MI_01");
+            widen_socket_buffers(&h);
+            widen_socket_buffers(&d);
             d.set_nonblocking(true).expect("nonblocking MI_01");
             (Some(h), Some(d))
         } else {
