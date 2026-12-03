@@ -144,7 +144,7 @@ assets = [
     { source = "packaging/libexec/terminal-start", dest = "/usr/libexec/screendockd/terminal-start", mode = "755" },
     # See the matching entry in [package.metadata.deb] above for why this ships a system-wide
     # template rather than relying solely on a per-user XDG config.
-    { source = "../../config/screendock_cfg.toml", dest = "/etc/screendockd/screendock_cfg.toml", mode = "644" },
+    { source = "../../config/screendock_cfg.toml", dest = "/etc/screendockd/screendock_cfg.toml", mode = "644", config = "noreplace" },
     { source = "../../README.md", dest = "/usr/share/doc/screendockd/README.md", mode = "644", doc = true },
     { source = "../../docs/project/reference/ops/install.md", dest = "/usr/share/doc/screendockd/install.md", mode = "644", doc = true },
     { source = "../../docs/project/reference/dev/configuration.md", dest = "/usr/share/doc/screendockd/configuration.md", mode = "644", doc = true },
