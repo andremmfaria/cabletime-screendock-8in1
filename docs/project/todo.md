@@ -1,12 +1,12 @@
 # TODO
 
-Updated: 2026-12-03 09:57 UTC by orchestrator. Last handover: [2026-12-03-0957.md](handovers/2026-12-03-0957.md). Done versus open reconciliation for the old todo: same handover and [ledger.md](ledger.md).
+Updated: 2026-12-03 10:32 UTC by orchestrator. Last handover: [2026-12-03-1032.md](handovers/2026-12-03-1032.md). Done versus open reconciliation for the old todo: same handover and [ledger.md](ledger.md).
 
 Functional means: the hub runs on the dock on Linux, shows widgets, survives unplug and replug, and is editable live. A tick means verified live, with evidence in a handover.
 
 ## Now (max 5, in order)
 
-- [ ] P-001-T2 Documentation sweep for the five crate workspace. [agent] [none] plan: [P-001-hub](plans/P-001-hub/remaining-tasks.md)
+- [ ] P-001-T36 Windows adapter ports and windows-latest CI. [agent] [app-only] [offline] plan: [P-001-hub](plans/P-001-hub/remaining-tasks.md)
 
 ## Next (ordered)
 
@@ -15,9 +15,7 @@ Functional means: the hub runs on the dock on Linux, shows widgets, survives unp
 - [ ] P-001-T5 Port the widget renderer lane into the workspace. [agent] blocked by P-001-T3, P-001-T4
 - [ ] P-001-T6 Port the data sources lane into the workspace. [agent] blocked by P-001-T3, P-001-T4
 - [ ] P-001-T7 Port the editor core lane into the workspace. [agent] blocked by P-001-T3, P-001-T4
-- [ ] P-001-T8 Hidapi transport adapter: mock loopback, golden framing tests, first windows-latest CI job. [agent] [app-only] [offline]
-- [ ] P-001-T36 Windows adapter ports and windows-latest CI. [agent] [app-only] [offline] blocked by P-001-T8
-- [ ] P-001-T41 macOS build and device enumeration offline, macos-latest CI. [agent] [app-only] [offline] blocked by P-001-T8
+- [ ] P-001-T41 macOS build and device enumeration offline, macos-latest CI. [agent] [app-only] [offline]
 - [ ] P-001-T37 Media Foundation encoder, PSNR checked on windows-latest CI. [agent] [app-only] [offline]
 
 ## Waiting on owner

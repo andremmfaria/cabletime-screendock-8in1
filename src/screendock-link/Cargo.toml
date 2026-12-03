@@ -27,9 +27,24 @@ ffmpeg-next = { workspace = true, optional = true }
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true }
 
+# adapters/transport/hidapi/device_windows.rs (feature `transport-hidapi`): CreateFileW,
+# overlapped ReadFile/WriteFile and SetupDiGetClassDevsW enumeration. windows-sys ships no build
+# script and no dependencies (unlike the `hidapi` crate, see that module's doc comment for why
+# it was not used), so this never needs a C compiler and never pulls libc for this target.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", optional = true, features = [
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Threading",
+] }
+
 [features]
 default = []
 encode-ffmpeg = ["dep:ffmpeg-next"]
+transport-hidapi = ["dep:windows-sys"]
 
 [dev-dependencies]
 tempfile = { workspace = true }

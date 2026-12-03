@@ -1,6 +1,7 @@
 //! Types of the transport adapters: hidraw node paths, device ids, discovery errors and the
 //! hidraw handle.
 
+#[cfg(unix)]
 use std::fs::File;
 use std::io;
 use std::ops::Deref;
@@ -8,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
+#[cfg(unix)]
 use crate::protocol::framing::ReportId;
 
 /// The dock's USB vendor ID, lowercase hex, as it appears in sysfs `idVendor`.
@@ -124,9 +126,15 @@ impl Default for DeviceIds {
 /// The channel (`ReportId::Control` for MI_00, `ReportId::Video` for MI_01) is fixed at open
 /// time and every written chunk is checked against it, so a video chunk can never be written to
 /// the control node (or vice versa) by accident.
+///
+/// Fields are `cfg(unix)` because only `hidraw.rs` (`cfg(unix)`, hidraw nodes are Linux/Unix
+/// only) builds or reads them; the type itself stays unconditional so the rest of the crate
+/// keeps the same path on every platform.
 #[derive(Debug)]
 pub struct HidrawHandle {
+    #[cfg(unix)]
     pub(super) file: File,
+    #[cfg(unix)]
     pub(super) channel: ReportId,
 }
 
@@ -134,7 +142,10 @@ pub struct HidrawHandle {
 pub const MAX_CACHED_EDID: u64 = 256 * 128;
 
 /// An [`EdidStore`](crate::ports::transport::EdidStore) over one file.
+///
+/// The field is `cfg(unix)` because only `edid_cache.rs` (`cfg(unix)`) builds or reads it.
 #[derive(Debug, Clone)]
 pub struct FileEdidStore {
+    #[cfg(unix)]
     pub(super) path: std::path::PathBuf,
 }

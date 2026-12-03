@@ -341,7 +341,9 @@ fn rebuild_pipeline(
     Ok(())
 }
 
-#[cfg(test)]
+// The loopback transport this module's tests drive is `HidrawHandle::from_file`, Unix only;
+// this test module compiles out entirely on any other platform rather than failing to build.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::adapters::encode::prerecorded::PrerecordedEncoder;

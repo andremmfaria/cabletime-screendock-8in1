@@ -176,3 +176,38 @@ jobs:
         env:
           SCREENDOCK_REQUIRE_XVFB: "1"
           SCREENDOCK_REQUIRE_FFMPEG: "1"
+
+  # First real compile of the hidapi-style transport adapter (feature transport-hidapi) on a
+  # real Windows host: the offline part only (mock loopback, golden framing tests), no dock and
+  # no hidapi hardware. The dependency itself (windows-sys) is target-gated to cfg(windows), so
+  # this job proves nothing about the Linux jobs above and they prove nothing about this one.
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        # The cargo workspace root is src/, not the repo root, same as the Linux jobs.
+        working-directory: src
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo registry and build output
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src
+          key: windows-transport-hidapi
+
+      - name: Build the link crate with transport-hidapi
+        run: cargo build -p screendock-link --features transport-hidapi --verbose
+
+      - name: Test the link crate with transport-hidapi
+        run: cargo test -p screendock-link --features transport-hidapi --verbose
+
+      # Warnings are errors, same rule as the Linux jobs above.
+      - name: Lint the link crate with transport-hidapi
+        run: cargo clippy -p screendock-link --all-targets --features transport-hidapi -- -D warnings

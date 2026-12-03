@@ -4,6 +4,8 @@
 pub mod discovery;
 #[cfg(unix)]
 pub mod edid_cache;
+#[cfg(feature = "transport-hidapi")]
+pub mod hidapi;
 #[cfg(unix)]
 pub mod hidraw;
 pub mod types;

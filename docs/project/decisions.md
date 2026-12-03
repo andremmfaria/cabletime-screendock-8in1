@@ -171,3 +171,14 @@ Decision: there is no final version or cap on the version ladder; D-012 stands u
 Why: D-012 already reasoned that ladder numbers are positions, not a release schedule, and the owner's answer repeats that default rather than setting a cap now.
 
 Revisit when: the same condition as D-012, the owner decides to set a 1.0-style public release cap.
+
+## D-018 Windows transport uses windows-sys, not the hidapi crate
+
+Date: 2026-12-03 (UTC). Decided by: orchestrator. Source: P-001-T8.
+
+Decision: the Windows HID transport is written against the `windows-sys` crate, enabled only on Windows by a target-gated dependency, behind the `transport-hidapi` feature.
+
+Why: the `hidapi` crate compiles C unconditionally on macOS and depends on `libc` on every platform, which breaks the macOS cross check and the dependency rule that keeps `libc` out of non-Unix trees. The cost is a small amount of unsafe Win32 code of our own.
+
+Revisit when: the live Windows probe shows the Win32 path misbehaving.
+

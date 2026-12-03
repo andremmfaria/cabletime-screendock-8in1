@@ -1,6 +1,6 @@
 # Windows vendor driver disable and restore runbook
 
-This is the offline part of P-001-T35, written from existing research notes before any Windows host is available. It is verified against a real Windows host only by P-001-T47. Every step below is marked known or unverified; treat the whole procedure as unverified until T47 runs and corrects it.
+This runbook is written from existing research notes before any Windows host is available. It is verified against a real Windows host only by the live Windows check. Every step below is marked known or unverified; treat the whole procedure as unverified until the live Windows check runs and corrects it.
 
 ## Purpose
 
@@ -24,7 +24,7 @@ The real Windows driver application itself (as opposed to the installer wrapper)
 
 ## Disable procedure
 
-Run every command from an elevated (Administrator) PowerShell prompt. Each step's command names are only as good as the open items below; confirm the exact service name and process name against the live host's own `Get-Service`/`Get-Process` output before running the stop and disable commands for real, per P-001-T47.
+Run every command from an elevated (Administrator) PowerShell prompt. Each step's command names are only as good as the open items below; confirm the exact service name and process name against the live host's own `Get-Service`/`Get-Process` output before running the stop and disable commands for real, per the live Windows check.
 
 1. Confirm the dock is enumerated and identify the live service and process names.
 
@@ -79,7 +79,7 @@ Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 - After steps 2 and 3: `Get-Service -Name "<name>"` reports `Stopped`, and `Get-Process -Name "USB Display"` returns no result (`ErrorAction SilentlyContinue` recommended to avoid a terminating error on the expected miss).
 - After step 4: `Get-Service -Name "<name>"` reports `StartType: Disabled`. Replug the dock (or reboot) and confirm the service stays `Stopped`.
 - After step 5: reboot or log off and back on, confirm `Get-Process -Name "USB Display"` still returns nothing.
-- Final check, the actual goal of this whole procedure: with the vendor service and process stopped and disabled, confirm `screendock-hub` (the Windows port, P-001-T36 through T38) can open both HID paths itself, specifically `VID_1DE1&PID_F201&MI_00&COL01` and `VID_1DE1&PID_F201&MI_01&COL01`, without a sharing violation. This final check is itself unverified offline; it is the actual content of P-001-T34's live probe and P-001-T47's verification, not something this runbook can confirm on its own.
+- Final check, the actual goal of this whole procedure: with the vendor service and process stopped and disabled, confirm `screendock-hub` (the Windows port of the hub) can open both HID paths itself, specifically `VID_1DE1&PID_F201&MI_00&COL01` and `VID_1DE1&PID_F201&MI_01&COL01`, without a sharing violation. This final check is itself unverified offline; it is the actual content of the live Windows probe and its verification, not something this runbook can confirm on its own.
 
 ## Restore procedure
 
@@ -116,11 +116,11 @@ Known, from decompiled code (R-015):
 - There is no separate vendor kernel-mode driver; the HID class binding is Windows's own generic HID driver (device/security-assessment.md).
 - The installer that ships both programs writes a `Run`/`RunOnce` autostart entry for the GUI app (R-010), though not which exact key.
 
-Unverified, pending P-001-T47 on the live host:
+Unverified, pending the live Windows check on the live host:
 
 - The exact Service Control Manager name registered for `USBDisplayService.exe` (distinct from its file name).
 - The exact registry path and value name of the autostart entry for `USB Display.exe`.
 - The install paths of both binaries on disk.
 - The service's original `StartupType` before any change, needed to restore it precisely rather than assuming `Automatic`.
 - Whether stopping the service alone fully releases the MI_00 handle, and whether killing the GUI process alone fully releases the MI_01 handle, or whether Windows holds either handle open briefly after process exit.
-- Whether `screendock-hub` can in fact open both HID paths once the vendor software is stopped and disabled, which is the actual pass/fail condition for this whole runbook and the specific content of P-001-T47.
+- Whether `screendock-hub` can in fact open both HID paths once the vendor software is stopped and disabled, which is the actual pass/fail condition for this whole runbook and the specific content of the live Windows check.
