@@ -21,7 +21,9 @@ done
 
 for crate in screendock-link screendockctl; do
     [ -d "$crate" ] || continue
-    for target in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
+    # aarch64-apple-darwin stands in for both macOS architectures here: the Linux only crate
+    # list can never appear on either, and the two share one dependency graph shape.
+    for target in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-apple-darwin; do
         if cargo tree -p "$crate" -e normal --all-features --target "$target" -f '{p}' |
             grep -E '(x11rb|rustix|memmap2|signal-hook|zbus|pipewire|ashpd) v'; then
             echo "$crate pulls a Linux only crate for $target"
@@ -32,6 +34,9 @@ for crate in screendock-link screendockctl; do
         echo "$crate pulls libc for Windows"
         fail=1
     fi
+    # libc is allowed on macOS, same as every other Unix target under the existing
+    # cfg(unix) rule (see docs/project/decisions.md D-006 and D-021); this loop only ever
+    # checks for the Linux only crate list above, never libc's absence, on this target.
 done
 
 # Nothing below the capture crate lists it.

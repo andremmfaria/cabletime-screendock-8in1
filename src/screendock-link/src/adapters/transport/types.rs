@@ -145,9 +145,9 @@ impl DeviceIds {
 /// time and every written chunk is checked against it, so a video chunk can never be written to
 /// the control node (or vice versa) by accident.
 ///
-/// Fields are `cfg(unix)` because only `hidraw.rs` (`cfg(unix)`, hidraw nodes are Linux/Unix
-/// only) builds or reads them; the type itself stays unconditional so the rest of the crate
-/// keeps the same path on every platform.
+/// Fields are `cfg(unix)` because only `hidraw.rs` (`cfg(unix)`, plain POSIX file I/O with no
+/// sysfs or other Linux-only API of its own) builds or reads them; the type itself stays
+/// unconditional so the rest of the crate keeps the same path on every platform.
 #[derive(Debug)]
 pub struct HidrawHandle {
     #[cfg(unix)]

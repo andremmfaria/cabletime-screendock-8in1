@@ -5,15 +5,15 @@ resolver = "2"
 members = ["screendock-capture", "screendock-link", "screendock-testkit", "screendockctl", "screendockd"]
 
 [workspace.package]
-version = "2.1.23"
+version = "2.1.24"
 edition = "2021"
 license = "MIT"
 
 # Every external dependency is declared here once; members refer to it with `workspace = true`.
 # Entries for the workspace's own crates go in this table with a `path` and the workspace version.
 [workspace.dependencies]
-screendock-link = { path = "screendock-link", version = "2.1.23" }
-screendock-capture = { path = "screendock-capture", version = "2.1.23" }
+screendock-link = { path = "screendock-link", version = "2.1.24" }
+screendock-capture = { path = "screendock-capture", version = "2.1.24" }
 # Dev-dependency only, so it carries no version: `cargo package` then drops it from the packaged
 # manifests instead of looking for it in a registry.
 screendock-testkit = { path = "screendock-testkit" }

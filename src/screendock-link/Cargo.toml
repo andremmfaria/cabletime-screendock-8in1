@@ -60,6 +60,21 @@ windows = { version = "0.61", features = [
     "Win32_System_Variant",
 ] }
 
+# adapters/transport/hidapi/device_macos.rs (feature `transport-hidapi`): IOHIDManager,
+# IOHIDDevice and the small slice of IORegistryEntry/IOService calls the interface-number walk
+# needs. io-kit-sys ships no build script of its own beyond emitting `cargo:rustc-link-lib`
+# directives for the system IOKit/CoreFoundation frameworks, so a `cargo check` needs no macOS
+# SDK and no C compiler (only an actual link step, building a binary rather than checking a
+# library, would need the frameworks to really exist). core-foundation-sys and mach2 are its
+# own normal dependencies, used directly here too for the matching dictionaries and the run
+# loop wait; see docs/project/decisions.md D-021 for why this target also pulls libc (through
+# mach2, the same way the existing cfg(unix) table already allows for every other Unix target,
+# macOS included).
+[target.'cfg(target_os = "macos")'.dependencies]
+io-kit-sys = "0.5"
+core-foundation-sys = "0.8"
+mach2 = "0.5"
+
 [features]
 default = []
 encode-ffmpeg = ["dep:ffmpeg-next"]

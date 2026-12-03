@@ -6,10 +6,13 @@
 //! `cargo test -p screendock-link --features transport-hidapi` needs no Windows host and no
 //! hidapi hardware.
 
+pub mod discovery_macos;
 pub mod discovery_windows;
 pub mod enumerate;
 pub mod handle;
 pub mod types;
 
+#[cfg(target_os = "macos")]
+pub mod device_macos;
 #[cfg(windows)]
 pub mod device_windows;

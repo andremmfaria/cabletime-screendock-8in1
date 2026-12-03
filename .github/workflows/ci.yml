@@ -269,3 +269,54 @@ jobs:
       # this job; it is tracked as P-001-T52 (see docs/project/plans/P-001-hub/remaining-tasks.md).
       - name: Test the link crate with encode-mf
         run: cargo test -p screendock-link --features encode-mf --verbose
+
+  # First real compile of the macOS HID transport (feature transport-hidapi) on a real macOS
+  # host: the offline part only (IOKit types and calls checked, discovery and the sentinel
+  # flock lock tested), no dock and no real device. The dependency itself (io-kit-sys,
+  # core-foundation-sys, mach2, see docs/project/decisions.md D-021) is target-gated to
+  # cfg(target_os = "macos"), so this job proves nothing about the Linux or Windows jobs above
+  # and they prove nothing about this one.
+  macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        # The cargo workspace root is src/, not the repo root, same as the other jobs.
+        working-directory: src
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo registry and build output
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src
+          key: macos-transport-hidapi
+
+      - name: Check formatting (cargo fmt)
+        run: cargo fmt --all --check
+
+      - name: Build the link crate with transport-hidapi
+        run: cargo build -p screendock-link --features transport-hidapi --verbose
+
+      - name: Test the link crate with transport-hidapi
+        run: cargo test -p screendock-link --features transport-hidapi --verbose
+
+      # Warnings are errors, same rule as the other platform jobs.
+      - name: Lint the link crate with transport-hidapi
+        run: cargo clippy -p screendock-link --all-targets --features transport-hidapi -- -D warnings
+
+      # The test support crate's fake_dock module builds under cfg(unix) (macOS included), so
+      # this exercises the same FakeDock-backed session tests the Linux job runs, on macOS.
+      - name: Build the test support crate
+        run: cargo build -p screendock-testkit --verbose
+
+      - name: Test the test support crate
+        run: cargo test -p screendock-testkit --verbose
+
+      - name: Lint the test support crate
+        run: cargo clippy -p screendock-testkit --all-targets -- -D warnings
