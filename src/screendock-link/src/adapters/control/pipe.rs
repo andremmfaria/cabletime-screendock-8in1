@@ -10,12 +10,19 @@
 //! checks the stop flag between polls; `Drop` sets the flag and, if a connect is still pending,
 //! cancels it directly rather than relying on a dummy client connection.
 //!
-//! Access control: this module relies on the default pipe security descriptor (no explicit
-//! `SECURITY_ATTRIBUTES`), which Windows restricts to the creating session's users rather than
-//! to the single owning user the Unix socket's `0600` mode achieves; tightening this to the
-//! current user only needs a `SECURITY_DESCRIPTOR` built from a SID this module does not yet
-//! have a seam to test offline, so it is tracked as a decision (see `docs/project/decisions.md`
-//! D-019) rather than implemented speculatively here.
+//! Access control: every instance is created with an explicit `SECURITY_ATTRIBUTES` whose DACL
+//! grants `GENERIC_ALL` to the current process token's user SID only, matching the single
+//! owning user the Unix socket's `0600` mode achieves ([`PipeSecurityDescriptor`]). The DACL is
+//! built as an SDDL string (`pipe_security::current_user_only_sddl`, a pure, non-`cfg(windows)`
+//! helper unit tested on every platform) fed to
+//! `ConvertStringSecurityDescriptorToSecurityDescriptorW`, rather than hand-built with
+//! `InitializeAcl`/`AddAccessAllowedAce`, since the SID-to-SDDL string formatting is the only
+//! part of that chain worth testing without a live Windows host; the SID lookup
+//! (`OpenProcessToken` + `GetTokenInformation(TokenUser)` + `ConvertSidToStringSidW`) and the
+//! conversion call itself stay `cfg(windows)`. The very first instance additionally sets
+//! `FILE_FLAG_FIRST_PIPE_INSTANCE`, so starting the server fails loudly if a pipe instance
+//! under this name already exists (another daemon instance, or a squatted/stale name) instead
+//! of silently joining it. See `docs/project/decisions.md` D-019 and D-023.
 
 use std::io;
 use std::ptr;
@@ -27,20 +34,31 @@ use std::time::{Duration, Instant};
 use tracing::{debug, info, warn};
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, GetLastError, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_PIPE_BUSY,
-    ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED, GENERIC_READ, GENERIC_WRITE, HANDLE,
-    INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+    CloseHandle, GetLastError, LocalFree, ERROR_ACCESS_DENIED, ERROR_BROKEN_PIPE, ERROR_IO_PENDING,
+    ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED, GENERIC_READ, GENERIC_WRITE,
+    HANDLE, HLOCAL, INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+};
+use windows_sys::Win32::Security::Authorization::{
+    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+};
+use windows_sys::Win32::Security::{
+    GetTokenInformation, TokenUser, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_QUERY,
+    TOKEN_USER,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    CreateFileW, FlushFileBuffers, ReadFile, WriteFile, FILE_FLAG_OVERLAPPED, OPEN_EXISTING,
-    PIPE_ACCESS_DUPLEX,
+    CreateFileW, FlushFileBuffers, ReadFile, WriteFile, FILE_FLAG_FIRST_PIPE_INSTANCE,
+    FILE_FLAG_OVERLAPPED, OPEN_EXISTING, PIPE_ACCESS_DUPLEX,
 };
 use windows_sys::Win32::System::Pipes::{
     ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, WaitNamedPipeW, PIPE_READMODE_BYTE,
     PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
 };
-use windows_sys::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
+use windows_sys::Win32::System::Threading::{
+    CreateEventW, GetCurrentProcess, OpenProcessToken, WaitForSingleObject,
+};
 use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
+
+use super::pipe_security::current_user_only_sddl;
 
 use super::types::{
     PipeControlClient, PipeControlServer, PIPE_ACCEPT_POLL, PIPE_CLIENT_IO_TIMEOUT,
@@ -75,6 +93,145 @@ fn last_error(context: &str) -> io::Error {
 /// handle, or never finished connecting): the normal end of a connection, not a read failure.
 fn is_peer_gone(err: u32) -> bool {
     err == ERROR_PIPE_NOT_CONNECTED || err == ERROR_BROKEN_PIPE
+}
+
+/// Reads a NUL terminated wide string (as `ConvertSidToStringSidW` returns) into an owned
+/// `String`. A SID string is plain ASCII, so lossy UTF-16 decoding never actually loses
+/// anything here; it is only the simplest correct way to read a string of unknown length.
+///
+/// # Safety
+/// `ptr` must point at a NUL terminated, valid `u16` string for at least as long as this
+/// function runs.
+unsafe fn pwstr_to_string(ptr: *const u16) -> String {
+    let mut len = 0usize;
+    while *ptr.add(len) != 0 {
+        len += 1;
+    }
+    let slice = std::slice::from_raw_parts(ptr, len);
+    String::from_utf16_lossy(slice)
+}
+
+/// The string form (e.g. `S-1-5-21-...-1001`) of the current process token's user SID, the
+/// principal every `PipeSecurityDescriptor` grants access to.
+fn current_user_sid_string() -> io::Result<String> {
+    let mut token: HANDLE = ptr::null_mut();
+    // SAFETY: GetCurrentProcess returns a pseudo-handle that needs no closing of its own;
+    // token is checked and closed below regardless of the rest of this function's outcome.
+    let opened = unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) };
+    if opened == 0 {
+        return Err(last_error("OpenProcessToken"));
+    }
+    let result = (|| -> io::Result<String> {
+        let mut needed: u32 = 0;
+        // SAFETY: a null, zero-length buffer only asks for the size GetTokenInformation needs;
+        // this is documented to fail (ERROR_INSUFFICIENT_BUFFER) while still writing `needed`.
+        unsafe {
+            GetTokenInformation(token, TokenUser, ptr::null_mut(), 0, &mut needed);
+        }
+        if needed == 0 {
+            return Err(last_error("GetTokenInformation (size probe)"));
+        }
+        let mut buf = vec![0u8; needed as usize];
+        // SAFETY: buf is sized exactly to `needed`, the size the probe call above reported.
+        let filled = unsafe {
+            GetTokenInformation(
+                token,
+                TokenUser,
+                buf.as_mut_ptr() as *mut _,
+                needed,
+                &mut needed,
+            )
+        };
+        if filled == 0 {
+            return Err(last_error("GetTokenInformation"));
+        }
+        // SAFETY: buf holds a TOKEN_USER the call above just filled in, sized for exactly one;
+        // TOKEN_USER::User.Sid points inside the same allocation and stays valid as long as
+        // buf is.
+        let token_user = unsafe { &*(buf.as_ptr() as *const TOKEN_USER) };
+        let mut sid_string: *mut u16 = ptr::null_mut();
+        // SAFETY: token_user.User.Sid was just read from buf above and is valid for this call;
+        // sid_string is checked below and, once non-null, freed with LocalFree (it is
+        // allocated with LocalAlloc, documented on ConvertSidToStringSidW, not CloseHandle).
+        let converted = unsafe { ConvertSidToStringSidW(token_user.User.Sid, &mut sid_string) };
+        if converted == 0 {
+            return Err(last_error("ConvertSidToStringSidW"));
+        }
+        // SAFETY: sid_string was just checked non-null and is NUL terminated by contract.
+        let sid = unsafe { pwstr_to_string(sid_string) };
+        // SAFETY: sid_string was allocated by ConvertSidToStringSidW above and not used again.
+        unsafe {
+            LocalFree(sid_string as HLOCAL);
+        }
+        Ok(sid)
+    })();
+    // SAFETY: token was opened by OpenProcessToken above and is not used again on any path.
+    unsafe {
+        CloseHandle(token);
+    }
+    result
+}
+
+/// Owns a `SECURITY_DESCRIPTOR` built by `ConvertStringSecurityDescriptorToSecurityDescriptorW`
+/// from the current user's SDDL (see the module doc comment). Windows allocates this with
+/// `LocalAlloc` internally (documented on the conversion function), so the matching
+/// deallocator is `LocalFree`, not `CloseHandle`.
+struct PipeSecurityDescriptor(PSECURITY_DESCRIPTOR);
+
+// SAFETY: a `PSECURITY_DESCRIPTOR` is an opaque pointer into memory the OS allocated once and
+// never mutates afterward; every `CreateNamedPipeW` call only reads it during that call, and
+// this type's `Drop` is the only thing that ever frees it, so moving the pointer to the accept
+// thread (which outlives every read of it) is sound even though raw pointers are not `Send` by
+// default.
+unsafe impl Send for PipeSecurityDescriptor {}
+
+impl PipeSecurityDescriptor {
+    /// Builds the descriptor once; the same value is reused (via [`Self::attributes`]) for
+    /// every pipe instance the server creates, since `CreateNamedPipeW` copies what it needs
+    /// from a `SECURITY_ATTRIBUTES` during the call and keeps no reference to it afterward.
+    fn for_current_user() -> io::Result<Self> {
+        let sid = current_user_sid_string()?;
+        let sddl = to_wide(&current_user_only_sddl(&sid));
+        let mut descriptor: PSECURITY_DESCRIPTOR = ptr::null_mut();
+        // SAFETY: sddl is NUL-terminated and kept alive for the call; descriptor is checked
+        // below and, from here on, owned and freed only by this type's Drop.
+        let ok = unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                sddl.as_ptr(),
+                SDDL_REVISION_1,
+                &mut descriptor,
+                ptr::null_mut(),
+            )
+        };
+        if ok == 0 {
+            return Err(last_error(
+                "ConvertStringSecurityDescriptorToSecurityDescriptorW",
+            ));
+        }
+        Ok(Self(descriptor))
+    }
+
+    /// A `SECURITY_ATTRIBUTES` pointing at this descriptor, valid for as long as `self` is and
+    /// cheap to rebuild, so callers can hand a fresh one to any number of `CreateNamedPipeW`
+    /// calls without this type needing to store it itself.
+    fn attributes(&self) -> SECURITY_ATTRIBUTES {
+        SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: self.0,
+            bInheritHandle: 0,
+        }
+    }
+}
+
+impl Drop for PipeSecurityDescriptor {
+    fn drop(&mut self) {
+        // SAFETY: self.0 was allocated by ConvertStringSecurityDescriptorToSecurityDescriptorW
+        // in for_current_user, which the Win32 docs require freeing with LocalFree, and this
+        // is the only place that ever frees it.
+        unsafe {
+            LocalFree(self.0 as HLOCAL);
+        }
+    }
 }
 
 /// One open, connected end of the pipe (server or client side); both read and write through
@@ -256,25 +413,46 @@ impl Drop for PipeEnd {
     }
 }
 
-/// Creates one server instance of the named pipe, ready for `ConnectNamedPipe`.
-fn create_instance(wide_path: &[u16]) -> io::Result<HANDLE> {
-    // SAFETY: wide_path is NUL-terminated and kept alive for the call; a null security
-    // descriptor applies the default (same-session) access this module's doc comment flags as
-    // an open item; the returned handle is checked by the caller.
+/// Creates one server instance of the named pipe, ready for `ConnectNamedPipe`, restricted to
+/// `sa`'s security descriptor (the current user only, see the module doc comment). `first`
+/// sets `FILE_FLAG_FIRST_PIPE_INSTANCE`, which this call needs to be the only one ever using
+/// it for this name, since `CreateNamedPipeW` fails it with `ERROR_ACCESS_DENIED` whenever any
+/// instance under the name already exists, including ones this same process already holds.
+fn create_instance(wide_path: &[u16], sa: &SECURITY_ATTRIBUTES, first: bool) -> io::Result<HANDLE> {
+    let mut flags = PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED;
+    if first {
+        flags |= FILE_FLAG_FIRST_PIPE_INSTANCE;
+    }
+    // SAFETY: wide_path is NUL-terminated and kept alive for the call; sa is kept alive by the
+    // caller for at least the duration of this call, and CreateNamedPipeW only reads it during
+    // the call itself (the Win32 docs for every *Attributes-taking create function agree: the
+    // security descriptor's data is copied into the object, not referenced afterward); the
+    // returned handle is checked by the caller.
     let handle = unsafe {
         CreateNamedPipeW(
             wide_path.as_ptr(),
-            PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+            flags,
             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
             PIPE_UNLIMITED_INSTANCES,
             IO_BUFFER as u32,
             IO_BUFFER as u32,
             0,
-            ptr::null(),
+            sa as *const SECURITY_ATTRIBUTES,
         )
     };
     if handle == INVALID_HANDLE_VALUE {
-        return Err(last_error("CreateNamedPipeW"));
+        // SAFETY: GetLastError reads the error set by the CreateNamedPipeW call immediately
+        // above.
+        let err = unsafe { GetLastError() };
+        if first && err == ERROR_ACCESS_DENIED {
+            return Err(io::Error::other(format!(
+                "CreateNamedPipeW failed with error {err}: a pipe instance with this name \
+                 already exists (another instance of the daemon, or a stale/squatted name)"
+            )));
+        }
+        return Err(io::Error::other(format!(
+            "CreateNamedPipeW failed with error {err}"
+        )));
     }
     Ok(handle)
 }
@@ -330,19 +508,23 @@ fn connect_with_poll(end: &PipeEnd, stop: &AtomicBool) -> io::Result<bool> {
 
 /// Runs the accept loop, starting from `first_end`, an instance already created (and not yet
 /// connected) by the caller so the pipe name exists for the whole gap between `start` returning
-/// and this loop's first `ConnectNamedPipe`.
+/// and this loop's first `ConnectNamedPipe`. `security` is held for the whole loop (not just
+/// the first instance): every instance this loop creates afterward reuses the same descriptor,
+/// and dropping it here, when the loop (and so the server) exits, is what finally frees it.
 fn accept_loop(
     wide_path: &[u16],
     sink: &Arc<dyn ControlSink>,
     stop: &AtomicBool,
     first_end: PipeEnd,
+    security: PipeSecurityDescriptor,
 ) {
+    let sa = security.attributes();
     let mut pending_end = Some(first_end);
     while !stop.load(Ordering::Relaxed) {
         let end = match pending_end.take() {
             Some(end) => end,
             None => {
-                let handle = match create_instance(wide_path) {
+                let handle = match create_instance(wide_path, &sa, false) {
                     Ok(h) => h,
                     Err(e) => {
                         warn!(error = %e, "could not create a pipe instance");
@@ -365,7 +547,7 @@ fn accept_loop(
                 // worker thread, so the pipe name always has an instance waiting to accept;
                 // without this, a client racing to connect right after this accept would see
                 // ERROR_FILE_NOT_FOUND until the top of the next loop iteration got to it.
-                pending_end = match create_instance(wide_path) {
+                pending_end = match create_instance(wide_path, &sa, false) {
                     Ok(h) => match PipeEnd::from_handle(h) {
                         Ok(next) => Some(next),
                         Err(e) => {
@@ -433,12 +615,20 @@ impl PipeControlServer {
     pub fn start(name: &str, sink: impl ControlSink) -> Result<Self, ControlError> {
         let path = screendock_pipe_name(name);
         let wide_path = to_wide(&path);
+        // Built once and reused for every instance (see PipeSecurityDescriptor::attributes);
+        // restricts the pipe's DACL to the current user only instead of CreateNamedPipeW's
+        // default descriptor, which Windows grants to every interactively logged on user in
+        // the session, not just this one (D-019, D-023).
+        let security = PipeSecurityDescriptor::for_current_user().map_err(ControlError::Io)?;
+        let sa = security.attributes();
         // The first instance is created and kept here (not closed and recreated) so the pipe
         // name exists continuously from the moment `start` returns through the accept thread's
         // first `ConnectNamedPipe`; a client connecting in that gap would otherwise see
-        // CreateFileW fail with ERROR_FILE_NOT_FOUND. This also surfaces a configuration error
-        // (e.g. an invalid name) to the caller immediately, instead of only inside the thread.
-        let first_handle = create_instance(&wide_path).map_err(ControlError::Io)?;
+        // CreateFileW fail with ERROR_FILE_NOT_FOUND. FILE_FLAG_FIRST_PIPE_INSTANCE (via
+        // `first: true`) also surfaces a squatted or already-running name as a clear error
+        // here, instead of this server silently joining an instance it does not control the
+        // security descriptor of.
+        let first_handle = create_instance(&wide_path, &sa, true).map_err(ControlError::Io)?;
         let first_end = PipeEnd::from_handle(first_handle).map_err(ControlError::Io)?;
         info!(path = %path, "control pipe listening");
 
@@ -449,7 +639,7 @@ impl PipeControlServer {
             let wide_path = wide_path.clone();
             std::thread::Builder::new()
                 .name("control-pipe-accept".into())
-                .spawn(move || accept_loop(&wide_path, &sink, &stop, first_end))
+                .spawn(move || accept_loop(&wide_path, &sink, &stop, first_end, security))
                 .map_err(ControlError::Io)?
         };
         Ok(Self {
@@ -651,5 +841,41 @@ mod tests {
             client.send(&ControlRequest::Status {}),
             Err(ControlError::Unreachable { .. })
         ));
+    }
+
+    #[test]
+    fn current_user_security_descriptor_builds_and_still_round_trips() {
+        // Exercises the real OpenProcessToken + GetTokenInformation(TokenUser) +
+        // ConvertSidToStringSidW + ConvertStringSecurityDescriptorToSecurityDescriptorW chain
+        // end to end; a failure anywhere in it would otherwise only show up indirectly, as
+        // every PipeControlServer::start() failing.
+        PipeSecurityDescriptor::for_current_user().unwrap();
+
+        let name = unique_name("restricted-roundtrip");
+        let (tx, daemon) = answering_daemon();
+        let server = PipeControlServer::start(&name, forwarding(tx)).unwrap();
+        match PipeControlClient::new(&name)
+            .send(&ControlRequest::Status {})
+            .unwrap()
+        {
+            ControlResponse::Status { fields } => assert_eq!(fields["request"], "Status"),
+            other => panic!("{other:?}"),
+        }
+        drop(server);
+        assert_eq!(daemon.join().unwrap(), 1);
+    }
+
+    #[test]
+    fn a_second_server_cannot_squat_an_already_running_pipe_name() {
+        let name = unique_name("squat");
+        let (tx, _daemon) = answering_daemon();
+        // Holding the first instance (FILE_FLAG_FIRST_PIPE_INSTANCE already used by this one)
+        // means a second start() for the same name must fail: its own first-instance create
+        // call sees an instance already exists and gets ERROR_ACCESS_DENIED, rather than
+        // silently joining a pipe this process does not own the security descriptor of.
+        let _first = PipeControlServer::start(&name, forwarding(tx)).unwrap();
+        let (tx2, rx2) = mpsc::channel::<ControlCall>();
+        drop(rx2);
+        assert!(PipeControlServer::start(&name, forwarding(tx2)).is_err());
     }
 }

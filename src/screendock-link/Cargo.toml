@@ -39,6 +39,10 @@ windows-sys = { version = "0.61", features = [
     "Win32_Devices_DeviceAndDriverInstallation",
     "Win32_Foundation",
     "Win32_Security",
+    # adapters/control/pipe.rs's per-user pipe security descriptor (D-023):
+    # ConvertStringSecurityDescriptorToSecurityDescriptorW and SDDL_REVISION_1 live only under
+    # this feature, not under the plain Win32_Security feature above.
+    "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
     "Win32_System_IO",
     "Win32_System_Pipes",

@@ -11,6 +11,9 @@
 mod client;
 #[cfg(windows)]
 mod pipe;
+// Not cfg(windows): its SDDL string formatting is pure and unit tested on every platform; see
+// its own doc comment and pipe.rs's use of it.
+mod pipe_security;
 #[cfg(unix)]
 mod server;
 pub mod types;
