@@ -7,9 +7,10 @@
 //! session create call returned, rather than silently passing: a `macos-latest` runner always
 //! has at least the software H.264 encoder available.
 //!
-//! A full decode of the produced stream and a PSNR check against the source frames is tracked
-//! as P-001-T53 (see `docs/project/plans/P-001-hub/remaining-tasks.md`); this test only checks
-//! the message shape and the parameter sets.
+//! A decode of the produced stream with `ffmpeg` and a PSNR check against the source frames,
+//! on the Y plane, lives in `decoded_output_matches_the_source_above_the_psnr_threshold` below
+//! (decoder helper in `decode.rs`, the pure PSNR arithmetic in
+//! `screendock_link::adapters::encode::common::psnr`).
 
 use screendock_link::adapters::encode::common::nv12::frame_to_nv12;
 use screendock_link::adapters::encode::common::psnr::psnr;
@@ -33,10 +34,6 @@ const PSNR_THRESHOLD_DB: f64 = 30.0;
 /// that never moves gives the decoder something unambiguous to reproduce exactly, next to the
 /// moving gradient that exercises real motion.
 const STATIC_BLOCK_SIZE: usize = 64;
-/// Minimum number of encoder output messages this test still accepts as "the encoder worked":
-/// below this, something is actually wrong with the encoder, not just CBR rate control
-/// skipping an occasional frame.
-const MIN_ENCODED_MESSAGES: usize = 25;
 
 fn settings() -> EncoderSettings {
     EncoderSettings {
@@ -141,6 +138,17 @@ fn every_message_is_non_empty_annex_b() {
     }
 }
 
+/// Counts messages that carry a VCL NAL (type 1, a non-IDR slice, or type 5, an IDR slice):
+/// one access unit's worth of picture data. A keyframe's SPS/PPS may travel in their own
+/// message rather than bundled with the IDR slice, so the raw message count is not an access
+/// unit count; this is.
+fn count_access_units(messages: &[VideoMessage]) -> usize {
+    messages
+        .iter()
+        .filter(|m| nal_types(m).iter().any(|&t| t == 1 || t == 5))
+        .count()
+}
+
 /// Encodes 30 frames, flushes, decodes the resulting Annex-B stream with `ffmpeg` (see
 /// `decode.rs`) and checks the decoded output's Y plane against the source frames with PSNR.
 /// Catches the same class of bug a missing flush produced on the Media Foundation side: the
@@ -160,16 +168,16 @@ fn decoded_output_matches_the_source_above_the_psnr_threshold() {
     let flushed = encoder.flush().expect("flush");
     let after_flush_count = flushed.len();
     encoded_messages.extend(flushed);
+    let access_units = count_access_units(&encoded_messages);
     eprintln!(
         "submitted {FRAMES} frames; encoder emitted {before_flush} messages before flush, \
-         {after_flush_count} more after flushing, {} total",
+         {after_flush_count} more after flushing, {} total, {access_units} access units",
         encoded_messages.len()
     );
-    assert!(
-        encoded_messages.len() >= MIN_ENCODED_MESSAGES,
-        "encoder emitted only {} messages for {FRAMES} submitted frames (even after flushing), \
-         expected at least {MIN_ENCODED_MESSAGES}",
-        encoded_messages.len()
+    assert_eq!(
+        access_units, FRAMES,
+        "encoder produced {access_units} access units (messages carrying a VCL NAL) for \
+         {FRAMES} submitted frames, even after flushing; expected exactly {FRAMES}"
     );
 
     let mut annex_b = Vec::new();
@@ -178,24 +186,20 @@ fn decoded_output_matches_the_source_above_the_psnr_threshold() {
     }
     let decoded_frames = decode_annex_b_to_luma_planes(&annex_b, WIDTH, HEIGHT);
     eprintln!(
-        "decoded {} frames from {} encoded messages",
-        decoded_frames.len(),
-        encoded_messages.len()
+        "decoded {} frames from {access_units} access units",
+        decoded_frames.len()
     );
     assert_eq!(
         decoded_frames.len(),
-        encoded_messages.len(),
-        "decoded frame count must match the number of encoded access units (got {} decoded \
-         for {} encoded)",
+        access_units,
+        "decoded frame count must match the number of access units (got {} decoded for {} \
+         access units)",
         decoded_frames.len(),
-        encoded_messages.len()
+        access_units
     );
 
-    // When the encoder legitimately emits fewer messages than source frames, there is no
-    // per-message record of which source frame it started from; the only thing this test can
-    // still check is that the kept messages decode correctly, in their original order, against
-    // the same-indexed prefix of source frames. `zip` naturally compares exactly that many
-    // pairs and no more.
+    // access_units == FRAMES == source_lumas.len() (asserted above), so this zips exactly one
+    // decoded frame against the source frame it started from, in order.
     let plane_size = (WIDTH * HEIGHT) as usize;
     let mut compared = 0usize;
     for (n, (source_y, decoded)) in source_lumas.iter().zip(&decoded_frames).enumerate() {
