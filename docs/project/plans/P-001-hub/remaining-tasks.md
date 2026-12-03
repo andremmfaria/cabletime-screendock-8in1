@@ -60,6 +60,7 @@ Honest tiering of what "offline" means here, because the three levels are easy t
 | P-001-T50 | new | Live verification that the real panel accepts the VideoToolbox stream | T43, T46 | dock-needed | [live-vm] [dock] |
 | P-001-T44 | 6.4 | macOS now-playing placeholder, LaunchAgent autostart, single instance lock file, tray on the main thread (offline) | T42 | app-only | [offline] [macos] [ci] |
 | P-001-T45 | 6.5 | Unsigned app bundle or dmg, built as a CI artifact (offline) | T44 | app-only | [offline] [macos] [ci] |
+| P-001-T51 | new | Restrict the Windows control named pipe to the current user's SID instead of the default security descriptor (D-019); separately, a Windows FakeDock for screendock-testkit using an in-memory duplex HidDevice | T36 | app-only | [offline] [windows] |
 
 Work in progress limit applies: at most 5 items in a todo.md Now section, one dock-needed task actively in flight at a time, since H tasks are parent only and never delegated.
 
@@ -83,3 +84,4 @@ Work in progress limit applies: at most 5 items in a todo.md Now section, one do
 - P-001-T50: gate is the owner watching the real panel and recording the result in docs/hardware-validation.md. Rollback: no source change; a bad result reopens T43.
 - P-001-T44: gate is the macos-latest CI job plus unit tests of the lock file and the placeholder source; interactive tray display is not exercised headlessly on the CI runner, an assumption to flag. Rollback: cfg(target_os = "macos") gated; revert the commit range.
 - P-001-T45: gate is the macos-latest CI job producing the bundle or dmg as a build artifact; notarization stays out of scope unless the owner asks. Rollback: revert the commit range; the CI step is removable on its own.
+- P-001-T51: gate is the windows-latest CI job connecting as the pipe's own user and failing (or being refused) as a different simulated principal, plus the existing control pipe test suite staying green; the Windows FakeDock half of this task gates on a screendock-link session-style test passing against it on windows-latest. Rollback: revert the commit range; the pipe falls back to its current default security descriptor, which stays functionally correct on a single-user host.

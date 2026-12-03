@@ -27,12 +27,12 @@ use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{
     SP_DEVICE_INTERFACE_DATA, SP_DEVICE_INTERFACE_DETAIL_DATA_W,
 };
 use windows_sys::Win32::Foundation::{
-    CloseHandle, GetLastError, ERROR_IO_PENDING, GENERIC_READ, GENERIC_WRITE, HANDLE,
-    INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+    CloseHandle, GetLastError, ERROR_IO_PENDING, ERROR_LOCK_VIOLATION, GENERIC_READ, GENERIC_WRITE,
+    HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    CreateFileW, ReadFile, WriteFile, FILE_FLAG_OVERLAPPED, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    OPEN_EXISTING,
+    CreateFileW, LockFileEx, ReadFile, WriteFile, FILE_FLAG_OVERLAPPED, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY, OPEN_EXISTING,
 };
 use windows_sys::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
@@ -202,6 +202,37 @@ pub struct WindowsHidDevice {
 // two threads ever use the same `WindowsHidDevice` at once regardless.
 unsafe impl Send for WindowsHidDevice {}
 
+/// Takes a non-blocking exclusive `LockFileEx` lock over the whole file on `handle`, the
+/// Windows equivalent of `hidraw::lock_exclusive`'s advisory `flock`: whichever process opens
+/// the device second gets [`HidDeviceError::Busy`] instead of sharing it, which `handle.rs`
+/// maps onto [`TransportError::Busy`](crate::ports::transport::TransportError::Busy), the same
+/// variant the hidraw path uses. `CreateFileW` above is opened with sharing flags so the lock
+/// itself, not the open call, is what one process actually contends on - matching how an
+/// advisory `flock` works on a file opened without `O_EXCL`.
+fn lock_exclusive(handle: HANDLE) -> Result<(), HidDeviceError> {
+    let mut overlapped = OVERLAPPED::default();
+    // SAFETY: handle is open and overlapped is a valid, zero-initialized OVERLAPPED; locking
+    // the whole representable range (u32::MAX, u32::MAX) covers any real report size.
+    let ok = unsafe {
+        LockFileEx(
+            handle,
+            LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+            0,
+            u32::MAX,
+            u32::MAX,
+            &mut overlapped,
+        )
+    };
+    if ok != 0 {
+        return Ok(());
+    }
+    // SAFETY: GetLastError reads the error set by the LockFileEx call immediately above.
+    if unsafe { GetLastError() } == ERROR_LOCK_VIOLATION {
+        return Err(HidDeviceError::Busy);
+    }
+    Err(last_error_message("LockFileEx"))
+}
+
 impl WindowsHidDevice {
     fn open(path: &str) -> Result<Self, HidDeviceError> {
         let wide_path = to_wide(path);
@@ -221,11 +252,19 @@ impl WindowsHidDevice {
         if handle == INVALID_HANDLE_VALUE {
             return Err(last_error_message("CreateFileW"));
         }
+        if let Err(e) = lock_exclusive(handle) {
+            // SAFETY: handle was just opened above and is not used again on this path.
+            unsafe {
+                CloseHandle(handle);
+            }
+            return Err(e);
+        }
         // SAFETY: no security attributes, manual reset, not initially signaled, unnamed; the
         // returned handle is checked and closed in Drop.
         let read_event = unsafe { CreateEventW(ptr::null(), 1, 0, ptr::null()) };
         if read_event.is_null() {
-            // SAFETY: handle was just opened above and is not used again on this path.
+            // SAFETY: handle was just opened (and locked) above and is not used again on this
+            // path; the lock belongs to the handle and is released when it closes.
             unsafe {
                 CloseHandle(handle);
             }
@@ -347,5 +386,44 @@ impl HidDeviceOpener for WindowsHidOpener {
 
     fn open(&self) -> Result<WindowsHidDevice, HidDeviceError> {
         WindowsHidDevice::open(&self.path)
+    }
+}
+
+// This module itself only builds under cfg(windows), so these tests run on the windows-latest
+// CI job and need no further gating; they stand in a plain file for the real device path,
+// proving the lock's busy semantics without needing an attached dock.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch_path(name: &str) -> String {
+        let mut dir = std::env::temp_dir();
+        dir.push(format!(
+            "screendock_device_windows_test_{name}_{}",
+            std::process::id()
+        ));
+        std::fs::write(&dir, []).unwrap();
+        dir.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn a_second_open_of_a_locked_file_reports_it_busy() {
+        let path = scratch_path("second_open_busy");
+        let _first = WindowsHidDevice::open(&path).unwrap();
+        let err = match WindowsHidDevice::open(&path) {
+            Ok(_) => panic!("expected the locked file to be refused"),
+            Err(e) => e,
+        };
+        assert_eq!(err, HidDeviceError::Busy);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn the_lock_is_released_when_the_handle_is_dropped() {
+        let path = scratch_path("lock_released_on_drop");
+        let first = WindowsHidDevice::open(&path).unwrap();
+        drop(first);
+        WindowsHidDevice::open(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
     }
 }

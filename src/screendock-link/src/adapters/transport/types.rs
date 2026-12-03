@@ -102,6 +102,10 @@ pub enum DiscoveryError {
     /// Found MI_00 (interface 0) on a matching device, but not MI_01 (interface 1).
     #[error("found the dock's MI_00 (control/heartbeat) but not its MI_01 (video) interface")]
     Mi01NotFound,
+    /// Listing the system's HID devices failed outright (the Windows `hidapi` enumeration path
+    /// has no sysfs-style "directory missing" case of its own, so this stands in for it).
+    #[error("couldn't enumerate HID devices: {0}")]
+    EnumerationFailed(String),
 }
 
 /// USB vendor and product ID to match, as lowercase four digit hex strings. Defaults to the
@@ -118,6 +122,20 @@ impl Default for DeviceIds {
             vendor: VENDOR_ID_HEX.to_string(),
             product: PRODUCT_ID_HEX.to_string(),
         }
+    }
+}
+
+impl DeviceIds {
+    /// The vendor ID as normalized lowercase hex. Used by the hidapi discovery path
+    /// (`hidapi::discovery_windows`), which matches a `HidDeviceInfo`'s numeric vendor ID
+    /// against it rather than reading a sysfs attribute file.
+    pub fn vendor_hex(&self) -> &str {
+        &self.vendor
+    }
+
+    /// The product ID as normalized lowercase hex. See [`vendor_hex`](Self::vendor_hex).
+    pub fn product_hex(&self) -> &str {
+        &self.product
     }
 }
 
@@ -141,11 +159,10 @@ pub struct HidrawHandle {
 /// Largest cached EDID that is read back: 255 extension blocks plus the base block.
 pub const MAX_CACHED_EDID: u64 = 256 * 128;
 
-/// An [`EdidStore`](crate::ports::transport::EdidStore) over one file.
-///
-/// The field is `cfg(unix)` because only `edid_cache.rs` (`cfg(unix)`) builds or reads it.
+/// An [`EdidStore`](crate::ports::transport::EdidStore) over one file: `edid_cache.rs` builds
+/// and reads it under `cfg(unix)` (the `$XDG_STATE_HOME` cache file) and under `cfg(windows)`
+/// (a file under `%LOCALAPPDATA%`), the same type either way.
 #[derive(Debug, Clone)]
 pub struct FileEdidStore {
-    #[cfg(unix)]
     pub(super) path: std::path::PathBuf,
 }

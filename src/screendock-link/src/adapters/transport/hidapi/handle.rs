@@ -38,6 +38,10 @@ fn to_io_error(err: HidDeviceError) -> io::Error {
     match err {
         HidDeviceError::Gone => io::Error::new(io::ErrorKind::BrokenPipe, "the HID device is gone"),
         HidDeviceError::Timeout => io::Error::new(io::ErrorKind::TimedOut, "read timed out"),
+        HidDeviceError::Busy => io::Error::new(
+            io::ErrorKind::WouldBlock,
+            "the HID device is in use by another process",
+        ),
         HidDeviceError::Other(message) => io::Error::other(message),
     }
 }
@@ -47,11 +51,19 @@ fn timeout_ms(timeout: Duration) -> i32 {
 }
 
 impl<O: HidDeviceOpener> HidapiHandle<O> {
-    /// Opens a device through `opener` for the given channel.
+    /// Opens a device through `opener` for the given channel. A device another process already
+    /// holds exclusively (the Windows path's `LockFileEx`, see `device_windows`) surfaces as
+    /// [`TransportError::Busy`], the same variant `HidrawHandle::open`'s `flock` failure uses,
+    /// so a caller matching on it behaves the same regardless of which transport is in use.
     pub fn open(opener: O, channel: ReportId) -> Result<Self, TransportError> {
-        let device = opener.open().map_err(|source| TransportError::Open {
-            path: std::path::PathBuf::from(format!("<hidapi:{channel:?}>")),
-            source: to_io_error(source),
+        let device = opener.open().map_err(|source| match source {
+            HidDeviceError::Busy => TransportError::Busy {
+                path: std::path::PathBuf::from(format!("<hidapi:{channel:?}>")),
+            },
+            other => TransportError::Open {
+                path: std::path::PathBuf::from(format!("<hidapi:{channel:?}>")),
+                source: to_io_error(other),
+            },
         })?;
         Ok(Self {
             opener,
@@ -301,13 +313,17 @@ mod tests {
     #[derive(Clone, Default)]
     struct MockOpener {
         device: MockDevice,
+        open_error: Option<HidDeviceError>,
     }
 
     impl HidDeviceOpener for MockOpener {
         type Device = MockDevice;
 
         fn open(&self) -> Result<MockDevice, HidDeviceError> {
-            Ok(self.device.clone())
+            match &self.open_error {
+                Some(err) => Err(err.clone()),
+                None => Ok(self.device.clone()),
+            }
         }
     }
 
@@ -458,6 +474,19 @@ mod tests {
             err,
             TransportError::BadChunkSize { index: 0, len: 10 }
         ));
+    }
+
+    #[test]
+    fn a_busy_open_maps_to_transport_error_busy() {
+        let opener = MockOpener {
+            open_error: Some(HidDeviceError::Busy),
+            ..MockOpener::default()
+        };
+        let err = match HidapiHandle::open(opener, ReportId::Control) {
+            Ok(_) => panic!("expected the busy device to be refused"),
+            Err(e) => e,
+        };
+        assert!(matches!(err, TransportError::Busy { .. }), "{err}");
     }
 
     #[test]

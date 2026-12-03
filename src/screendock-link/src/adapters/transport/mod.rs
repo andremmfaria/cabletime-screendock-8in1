@@ -2,7 +2,7 @@
 //! discovery that finds the nodes.
 
 pub mod discovery;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub mod edid_cache;
 #[cfg(feature = "transport-hidapi")]
 pub mod hidapi;

@@ -6,6 +6,7 @@
 //! `cargo test -p screendock-link --features transport-hidapi` needs no Windows host and no
 //! hidapi hardware.
 
+pub mod discovery_windows;
 pub mod enumerate;
 pub mod handle;
 pub mod types;

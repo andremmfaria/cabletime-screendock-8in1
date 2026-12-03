@@ -182,3 +182,13 @@ Why: the `hidapi` crate compiles C unconditionally on macOS and depends on `libc
 
 Revisit when: the live Windows probe shows the Win32 path misbehaving.
 
+## D-019 Windows control named pipe ships with the default security descriptor for now
+
+Date: 2026-12-03 (UTC). Decided by: orchestrator. Source: P-001-T36.
+
+Decision: the Windows named pipe control adapter (`adapters/control/pipe.rs`) is created with `CreateNamedPipeW`'s default security descriptor (a null `SECURITY_ATTRIBUTES` pointer), not a descriptor restricted to the current user. The gap is tracked as a new task, P-001-T51, rather than closed in this commit, and a Windows `FakeDock` for `screendock-testkit` (an in-memory duplex `HidDevice`, so `screendock-link` and a future `screendock-hub`'s session-level tests could run on Windows CI) is deferred alongside it, since building one well needs the same session-protocol surface the Unix `FakeDock` already carries and is not a small addition on its own.
+
+Why: Windows's default named pipe DACL still grants access only to interactively logged on users and the pipe's creator, not to "Everyone" or network clients, since `PIPE_REJECT_REMOTE_CLIENTS` is already set and a named pipe is unreachable over the network by its own namespace rules; but on a multi-user host with more than one interactive session, another local, unprivileged user could in principle open the pipe, which the Unix control socket's `0600` mode rules out entirely. Building a correct restricted-to-one-SID `SECURITY_DESCRIPTOR` through `windows-sys` (no safe builder, `ConvertStringSecurityDescriptorToSecurityDescriptorW` or manual SID/ACL construction) needs either a new `windows-sys` feature or hand-written SID/ACL code neither offline-tested nor verifiable without a live multi-user Windows host, and the control pipe's current blast radius is limited to a few get/set operations, not the dock's HID channels, so tightening it now was judged lower value than keeping this task narrowly scoped to the ports already listed in the plan (control pipe, `edid_cache`, discovery, the lock). A Windows `FakeDock` was judged a genuine but separable task: the compile risk it exists to catch (testkit failing to build on the Windows target) is already closed by the `#[cfg(unix)]` gate the Unix `FakeDock` carries, so nothing currently depends on the Windows variant existing.
+
+Revisit when: P-001-T51 is scheduled, or a live Windows host shows another local user actually reaching the pipe.
+

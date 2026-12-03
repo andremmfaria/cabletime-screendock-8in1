@@ -29,6 +29,12 @@ pub enum HidDeviceError {
     /// A read timed out with no data.
     #[error("read timed out")]
     Timeout,
+    /// Another process already holds the device open exclusively (the Windows path takes an
+    /// exclusive `LockFileEx` lock on open for the same reason `hidraw::lock_exclusive` takes
+    /// an advisory `flock` on Linux: a second daemon, hub or validation tool must not share the
+    /// dock).
+    #[error("the HID device is in use by another process")]
+    Busy,
     /// Any other device failure, with the OS or library message.
     #[error("{0}")]
     Other(String),
