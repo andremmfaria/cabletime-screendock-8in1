@@ -67,7 +67,7 @@ CI runs the same checks, plus a clippy run with `--features capture-wayland` aft
 
 The integration tests are grouped by area, one test target per group: `cargo test -p screendock-link --test protocol`, `cargo test -p screendock-link --test encode --features encode-ffmpeg` (the `encode-ffmpeg` feature is required), `cargo test -p screendock-link --test session`, `cargo test -p screendockd --test session`, `cargo test -p screendockctl --test ctl`, `cargo test -p screendock-capture --test capture` and `cargo test -p screendockd --test e2e`. The `capture` and `e2e` groups share the Xvfb, Xorg and X11 painter helpers of the `screendock-testkit` crate (`display`), whose `linux-display` feature adds the sway and Mutter helpers; the dev-dependencies of `screendock-capture` and `screendockd` turn it on, and `tests/support/` in each crate re-exports the helpers.
 
-## Capture, Stage 1: Xvfb
+## Capture: Xvfb
 
 `src/screendock-capture/tests/capture/x11.rs` starts a real Xvfb (320x240, 24-bit depth) on a free display number, paints synthetic content into the root window through `x11rb`, captures it with `X11ShmCapture` and asserts exact pixel values. It covers:
 
@@ -95,7 +95,7 @@ DISPLAY=:99 cargo run -p screendockd -- capture --backend x11 --frames 3 --out-d
 
 The PNG files show the empty Xvfb root window; paint something first (for example with `xsetroot -solid red`) to see content.
 
-## Capture, Stage 1: Xorg with the dummy driver
+## Capture: Xorg with the dummy driver
 
 `screendock_testkit::display` (`display/xorg.rs`) starts a rootless Xorg with the dummy video driver on a free display number between 100 and 499, with a generated config and log in a temporary directory: one 1280x720 screen with a declared framebuffer of 4096x2160, no input devices. Unlike Xvfb, this server accepts a framebuffer larger than its start size (`xrandr --fb`), lists RandR monitors (`xrandr --setmonitor`) and has 16 outputs, `DUMMY0` active and `DUMMY1` to `DUMMY15` disconnected, any of which becomes a monitor when it is given a mode and a position. `screendock-capture/tests/capture/virtual_x11.rs` covers:
 
@@ -206,7 +206,7 @@ The script never opens `/dev/hidraw*` and uses only the display number it was gi
 
 `screendockd bench` measures capture plus encode CPU time; see [encoding.md](../architecture/encoding.md#cpu-measurement). The unit tests check the arithmetic and the loop with a synthetic backend; the figure that matters needs the target host and the libx264 build.
 
-## Capture, Stage 1: Wayland
+## Capture: Wayland
 
 `WaylandPortalCapture` is exercised without a desktop through the headless GNOME Shell and sway tests below, which read frames from PipeWire streams that the compositor creates. The portal screen share path itself, with its prompt, is not automated.
 
@@ -226,7 +226,7 @@ The sway tests (`screendock-capture/tests/capture/virtual_sway.rs`, helper `disp
 
 The tests skip with a message when sway cannot start; `SCREENDOCK_REQUIRE_SWAY=1` turns that into a failure. The pixel test also needs `grim`. CI installs sway and grim and does not set the variable (the same holds for the Mutter tests, for which it installs gnome-shell, pipewire, wireplumber and GStreamer's PipeWire plugin), so a runner that cannot run sway headless skips these tests.
 
-## Capture, Stage 2: real desktop
+## Capture: on a real desktop
 
 Run on a machine with an interactive session. Status: requires validation.
 
