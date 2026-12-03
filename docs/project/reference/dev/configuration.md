@@ -17,7 +17,7 @@ The command line option `--config PATH` bypasses this order and loads that file 
 |---|---|---|---|
 | `display.width` | integer | 1280 | Encoded picture width in pixels; written into the header of every video message and used as the encoder output width. Passed to the Wayland backend as the preferred stream width. Overridable per run with `--width` for `replay` and `isolate`. Even, 16 to 4096 |
 | `display.height` | integer | 720 | Encoded picture height in pixels; the header height of every video message, the encoder output height and the Wayland preferred stream height. Even, 16 to 4096 |
-| `display.orientation` | string | `landscape` | `landscape` (width at least height) or `portrait` (height at least width). Checked against the size; not a rotation. See [daemon.md](daemon.md#resolution) |
+| `display.orientation` | string | `landscape` | `landscape` (width at least height) or `portrait` (height at least width). Checked against the size; not a rotation. See [daemon.md](../ops/daemon.md#resolution) |
 | `encode.preset` | string | `ultrafast` | libx264 preset: `ultrafast`, `superfast`, `veryfast`, `faster`, `fast` or `medium`; any other value is a config error |
 | `encode.tune_zerolatency` | boolean | true | Apply the libx264 `zerolatency` tune |
 | `encode.bitrate_kbps` | integer | 4000 | libx264 target bit rate in kilobits per second; also the VBV maximum rate |
@@ -45,7 +45,7 @@ The command line option `--config PATH` bypasses this order and loads that file 
 
 ## Live keys
 
-The keys marked live in the table above, together with `display.width`, `display.height`, `display.orientation`, `capture.fps`, `encode.preset`, `encode.tune_zerolatency`, `encode.bitrate_kbps`, `encode.vbv_buffer_ms` and `encode.keyframe_interval`, are the settings the daemon can change while it runs. The `[virtual_display]` and `[control]` sections are optional; without them the daemon mirrors and serves the control socket. The monitor size in extend mode is `display.width` by `display.height`. The class of each change is described in [architecture.md](architecture.md#live-settings-and-change-classes).
+The keys marked live in the table above, together with `display.width`, `display.height`, `display.orientation`, `capture.fps`, `encode.preset`, `encode.tune_zerolatency`, `encode.bitrate_kbps`, `encode.vbv_buffer_ms` and `encode.keyframe_interval`, are the settings the daemon can change while it runs. The `[virtual_display]` and `[control]` sections are optional; without them the daemon mirrors and serves the control socket. The monitor size in extend mode is `display.width` by `display.height`. The class of each change is described in [architecture.md](../architecture/architecture.md#live-settings-and-change-classes).
 
 ## Environment variables
 
@@ -93,7 +93,7 @@ screendockctl [--config PATH] [--socket PATH] status | get [KEY] | set KEY VALUE
 | `--max-frames` | unlimited | `run` stops after this many frames |
 | `--socket` | `control.socket` | `screendockctl` control socket path |
 
-Discovery runs only when a node needed by the command was not given on the command line. Heartbeat-only runs never open MI_01 and video-only runs never open MI_00. `replay` opens MI_00 as well, to run the handshake, unless `--no-handshake` is given. `capture` and `bench` never touch the dock; see [capture.md](capture.md) and [encoding.md](encoding.md#cpu-measurement). `run` is described in [daemon.md](daemon.md). SIGHUP makes a running daemon read the config file again, see [control.md](control.md#reload-and-sighup). `bench` takes `--duration-secs` like `isolate`. `screendockctl` is described in [control.md](control.md).
+Discovery runs only when a node needed by the command was not given on the command line. Heartbeat-only runs never open MI_01 and video-only runs never open MI_00. `replay` opens MI_00 as well, to run the handshake, unless `--no-handshake` is given. `capture` and `bench` never touch the dock; see [capture.md](../architecture/capture.md) and [encoding.md](../architecture/encoding.md#cpu-measurement). `run` is described in [daemon.md](../ops/daemon.md). SIGHUP makes a running daemon read the config file again, see [control.md](../ops/control.md#reload-and-sighup). `bench` takes `--duration-secs` like `isolate`. `screendockctl` is described in [control.md](../ops/control.md).
 
 ## Permissions
 

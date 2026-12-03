@@ -1,0 +1,173 @@
+# Decisions
+
+Lasting decisions, oldest first. IDs are sequential and never reused. Source for D-001 to D-014: the hub decisions register in plans/P-001-hub/decisions-register.md.
+
+## D-001 Single owner of the dock via an advisory flock
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md, round 2 J2/R31.
+
+Decision: an advisory exclusive flock is taken inside link's hidraw open, by both the daemon and the hub. Whichever process opens the dock second fails with a clear message and exit status 69.
+
+Why: it works across users and needs no runtime directory, unlike a socket-only check that fails when XDG_RUNTIME_DIR is unset (ssh, cron, containers). The alternative, checking only the daemon's control socket, was rejected because it leaves two writers possible when the daemon starts second.
+
+Revisit when: never, unless real hardware shows the lock behaving differently from the test harness (observed in H2.1, not yet run).
+
+## D-002 screendockd ctl removed outright (D1)
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md D1.
+
+Decision: remove screendockd ctl with no stub; ship screendockctl as a separate binary with identical subcommands and exit codes.
+
+Why: the suggested default (a stub that prints a moved message) kept a deprecated surface for a release; the owner chose the clean break, accepting that existing scripts fail with an unrecognized subcommand error, a deliberate deviation from the "no behaviour change" goal.
+
+Revisit when: never.
+
+## D-003 screendockctl packaging (D7)
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md D7.
+
+Decision: /usr/bin/screendockctl ships inside the screendockd deb and rpm, with no separate screendockctl package. The hub package only Recommends screendockd (no hard dependency) and keeps its own udev rule file 99-screendock-hub.rules.
+
+Why: the suggested default (a) kept packages minimal but forced installing two files together for one working control client; the owner's choice (b) avoids that at the cost of coupling screendockctl to the daemon package.
+
+Revisit when: a third package needs the control client without the daemon.
+
+## D-004 H2.1 panel smoke test is mandatory before stage 3
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md, round 2.
+
+Decision: the panel smoke test (H2.1) must pass before any stage 3 work starts.
+
+Why: it is the only proof that the workspace split caused no behaviour change on the physical panel; without it a later H3.1 failure cannot be attributed to the split or to the new engine.
+
+Revisit when: never.
+
+## D-005 One workspace version for all crates (D2)
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md D2.
+
+Decision: a single [workspace.package] version applies to every crate, tag v<version> unchanged.
+
+Why: keeps the existing rule that every commit bumps one version; per-crate versions would need new tag and release workflow logic.
+
+Revisit when: a crate needs to be published independently to crates.io.
+
+## D-006 Dependency rule: target-gated platform crates allowed (D3)
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md D3.
+
+Decision: no unconditional Linux-only dependencies in link, widgets or hub; target-gated ones (libc under cfg(unix), zbus for MPRIS) are allowed.
+
+Why: the strict alternative needed two more crates (screendock-hidraw, screendock-sources-linux) and changed the workspace layout for no behavioural gain.
+
+Revisit when: a platform split becomes necessary for licensing or build-time reasons.
+
+## D-007 The .crate release asset (D9)
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md D9.
+
+Decision: keep cargo package --workspace --allow-dirty as a release asset if the installed cargo supports it, else drop the asset; do not publish the library crates.
+
+Why: the repo is not ready for crates.io; publishing would expose unstable library APIs.
+
+Revisit when: the project decides to publish a library crate.
+
+## D-008 Packaging files move to src/screendockd/packaging/ (D10)
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md D10.
+
+Decision: unit files, udev rules, launchers and debian/rpm scriptlets move to src/screendockd/packaging/; scripts stay in deploy/.
+
+Why: keeps the daemon's packaging next to its crate without moving everything, which would complicate history for no benefit.
+
+Revisit when: never; task 2.12 executes this and is still open.
+
+## D-009 Hub config file is separate from the daemon's (D11)
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md D11.
+
+Decision: the hub reads and writes $XDG_CONFIG_HOME/screendock-hub/hub_cfg.toml, reusing link's [display]/[encode]/[device]/[control] sections; it never shares screendockd's screendock_cfg.toml.
+
+Why: a shared file needs a merge policy and a lock; keeping them separate avoids the daemon and hub writing over each other.
+
+Revisit when: never.
+
+## D-010 Installed daemon units are masked, not conflicted, next to the hub
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md, round 2 R32.
+
+Decision: document systemctl mask of the three system units in docs/install.md and rely on the shared flock; no package-level Conflicts.
+
+Why: Conflicts is too strong because the daemon stays a supported product on its own; the lock already prevents two writers on an unmasked machine.
+
+Revisit when: a user reports data loss or confusion from an unmasked daemon racing the hub.
+
+## D-011 Second hub launch opens settings over the control socket (round 2)
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md, Group B.
+
+Decision: a second hub launch asks the running instance to open its settings window over the hub control socket, then exits 0, instead of refusing to start.
+
+Why: with close-to-tray, refusing would strand a user whose tray icon is missing with no way back into the window.
+
+Revisit when: never.
+
+## D-012 Version ladder with no final cap (Q1)
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md Q1.
+
+Decision: work starts at 2.0.0; minor per stage (2.0 design, 2.1 stage 2, 2.2 stage 3, 2.3 stage 4, 2.4 stage 5, 2.5 stage 6), patch per commit, no final version or cap. A fix forward always takes the next free patch; a version is never reused.
+
+Why: ladder numbers are positions, not a release schedule; a cap would need renumbering every time a fix-forward patch shifts later tasks.
+
+Revisit when: the owner decides to set a 1.0-style public release cap.
+
+## D-013 License wording allows WTFPL and ISC (J3)
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md J3.
+
+Decision: the dependency license rule becomes "permissive license compatible with MIT", explicitly covering WTFPL and ISC, rather than a fixed list of MIT/Apache-2.0/BSD/Unlicense/OFL.
+
+Why: the fixed list would reject ffmpeg-next (WTFPL), which the repo already ships.
+
+Revisit when: a dependency appears under a license outside this wider definition.
+
+## D-014 All development on main (D8)
+
+Date: 2026-12-01 (UTC). Decided by: owner. Source: hub-decisions-register.md D8.
+
+Decision: all stage 2 work (and by extension the rest of the programme) happens on main, one normal push per batch, no force push, no history rewrite; rollback is a revert of the commit range at a new, higher version.
+
+Why: matches how the repo already works; a branch with a draft PR is safer for publishing but CI only runs on pushes and PRs to main, so a branch needs extra machinery for no clear benefit here.
+
+Revisit when: never, unless CI policy changes to support branch builds cleanly.
+
+## D-015 Offline-first Windows and macOS, VMs after Linux validation
+
+Date: 2026-12-03 (UTC). Decided by: owner. Source: Q-001, Q-002.
+
+Decision: execute all Windows and macOS development and testing that does not need live hardware or a VM now, through cross builds, mock or loopback transports, golden-byte encoder tests and the windows-latest and macos-latest CI runners; a Windows VM and a macOS VM (or real hosts) are provisioned only after the Linux hub is validated on the real dock, through the new gate task P-001-T46.
+
+Why: the previous default on both Q-001 and Q-002 waited for Windows host access or a Mac before any Windows or macOS code existed, which blocked work that never needed a dock in the first place; provisioning the VMs immediately instead was rejected because the real validation signal, the Linux hub proven on the real dock, had not happened yet, and parallelizing platform work ahead of that signal risks building against an unvalidated engine.
+
+Revisit when: the Linux hub is validated on the real dock (P-001-T33 done), at which point P-001-T46 provisions the VMs.
+
+## D-016 Idle CPU bar default confirmed
+
+Date: 2026-12-03 (UTC). Decided by: owner. Source: Q-003.
+
+Decision: the idle CPU bar for the hidden hub window stays at under 3 percent of one core above the same hub run with --headless, to be confirmed once real numbers exist.
+
+Why: this was already the stated default in Q-003, and the owner's answer keeps it rather than tightening or loosening it ahead of any measurement.
+
+Revisit when: a real measurement on the panel contradicts the bar.
+
+## D-017 No version cap, confirms D-012
+
+Date: 2026-12-03 (UTC). Decided by: owner. Source: Q-004.
+
+Decision: there is no final version or cap on the version ladder; D-012 stands unchanged.
+
+Why: D-012 already reasoned that ladder numbers are positions, not a release schedule, and the owner's answer repeats that default rather than setting a cap now.
+
+Revisit when: the same condition as D-012, the owner decides to set a 1.0-style public release cap.

@@ -4,7 +4,7 @@
 //!
 //! The crate builds on Linux only. It depends on `screendock-link` for the frame source port, the
 //! encoder pipeline and the config sections the dock side shares; the link crate never names it.
-//! See `docs/architecture.md` for the layers.
+//! See `docs/project/reference/architecture/architecture.md` for the layers.
 
 pub mod adapters;
 pub mod app;

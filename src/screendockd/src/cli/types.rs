@@ -19,7 +19,7 @@ use screendock_link::adapters::control::ControlServer;
 #[derive(Debug, Parser)]
 #[command(name = "screendockd", version, arg_required_else_help = true)]
 pub(super) struct Cli {
-    /// Config file path. Defaults to the resolution order in docs/configuration.md.
+    /// Config file path. Defaults to the resolution order in docs/project/reference/dev/configuration.md.
     #[arg(long, global = true, value_name = "PATH")]
     pub(super) config: Option<PathBuf>,
 

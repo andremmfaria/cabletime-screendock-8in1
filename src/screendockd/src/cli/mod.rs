@@ -9,8 +9,8 @@
 //! - `run`: the daemon, heartbeat plus capture, encode and write to the dock.
 //! - `bench`: capture plus encode CPU measurement, no dock needed.
 //!
-//! `docs/hardware-validation.md` describes how `replay`, `isolate` and `run` are used on the
-//! dock; `docs/daemon.md` describes the daemon itself. The control client is the separate
+//! `docs/project/reference/dev/hardware-validation.md` describes how `replay`, `isolate` and `run` are used on the
+//! dock; `docs/project/reference/ops/daemon.md` describes the daemon itself. The control client is the separate
 //! `screendockctl` binary.
 //!
 //! This is the application boundary: it uses `anyhow` with context, while the library modules return typed

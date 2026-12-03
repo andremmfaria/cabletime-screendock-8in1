@@ -2,7 +2,7 @@
 //!
 //! An [`Encoder`] turns captured [`Frame`]s into [`VideoMessage`]s, the unit the dock's video
 //! channel carries. The message policy matches the vendor behavior documented in
-//! `docs/research/full-protocol-spec-2026-11-21.md`:
+//! `docs/project/research/R-002-full-protocol-spec-2026-11-21.md`:
 //!
 //! - the first message of a session (and every later keyframe) bundles SPS, PPS, SEI and the IDR
 //!   slice into one multi-NAL message;

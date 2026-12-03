@@ -1,4 +1,4 @@
-//! Hardware validation routines (`docs/hardware-validation.md`).
+//! Hardware validation routines (`docs/project/reference/dev/hardware-validation.md`).
 //!
 //! - `run_replay`: replays video messages back-to-back and reports per-chunk write timing
 //!   (native write-timing validation).

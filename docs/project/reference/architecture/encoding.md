@@ -54,7 +54,7 @@ Verification: `tests/encode/ffmpeg.rs` encodes a 30 frame synthetic sequence fro
 
 ## Resolution
 
-`protocol::display::DisplayGeometry` validates `display.width`, `display.height` and `display.orientation` and exposes the encode size and the header width and height. See [daemon.md](daemon.md#resolution).
+`protocol::display::DisplayGeometry` validates `display.width`, `display.height` and `display.orientation` and exposes the encode size and the header width and height. See [daemon.md](../ops/daemon.md#resolution).
 
 ## CPU measurement
 
@@ -73,7 +73,7 @@ The picture is average bit rate controlled at `encode.bitrate_kbps`. When the bi
 
 - `bitrate_kbps` sets the average size: about `bitrate_kbps * 1000 / 8 / fps` bytes per frame (20000 bytes per frame at 4000 kbit/s and 25 fps). Raise it when fast motion looks blocky.
 - `vbv_buffer_ms` bounds the burst size. A keyframe holds a whole picture, so without a cap it is the largest frame; with the cap it is limited to roughly the buffer size. A smaller buffer lowers the keyframe size and the number of reports per frame but lowers quality on keyframes and on sudden motion.
-- `keyframe_interval` sets how often a keyframe is sent. `core::keyframe::KeyframeClock` counts frames and the daemon and `bench` call `request_keyframe` on the first frame and then every interval, so the interval can change while the encoder runs (`screendockctl set keyframe-interval`, see [control.md](control.md)); a larger value means fewer keyframe bursts and slower recovery after a lost frame. A keyframe is also sent after a failed write and after the session is armed again.
+- `keyframe_interval` sets how often a keyframe is sent. `core::keyframe::KeyframeClock` counts frames and the daemon and `bench` call `request_keyframe` on the first frame and then every interval, so the interval can change while the encoder runs (`screendockctl set keyframe-interval`, see [control.md](../ops/control.md)); a larger value means fewer keyframe bursts and slower recovery after a lost frame. A keyframe is also sent after a failed write and after the session is armed again.
 - `preset` trades CPU for quality at one bit rate. `tune_zerolatency` removes lookahead and frame delay and should stay on.
 
 Encoding is single threaded, one slice per frame, no B-frames, so one frame goes out as one message with no reordering delay. The video loop writes every report of a message back to back; capture is paced against fixed deadlines by the backend. A static screen produces very small inter-frames.

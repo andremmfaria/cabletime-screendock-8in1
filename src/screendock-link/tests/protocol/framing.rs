@@ -1,5 +1,5 @@
 //! Integration tests for `framing.rs`'s chunking/header math, using real captured message
-//! shapes documented in `docs/research/full-protocol-spec-2026-11-21.md`.
+//! shapes documented in `docs/project/research/R-002-full-protocol-spec-2026-11-21.md`.
 //!
 //! The H.264 NAL *content* inside each fixture is synthetic placeholder bytes of the correct
 //! length and with the correct NAL-type header byte - the research docs' own pcap files aren't

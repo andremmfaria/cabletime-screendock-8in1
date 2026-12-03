@@ -4,9 +4,9 @@ An independent, unofficial Linux userspace driver for the CABLETIME ScreenDock (
 
 ## What it is
 
-The ScreenDock is a USB-C dock with a built-in 5.5 inch 1280x720 panel. The panel is not a standard display: it receives H.264 video through a vendor HID interface, and the vendor ships drivers only for Windows and macOS. `screendockd` talks to the dock directly through Linux hidraw. It captures the desktop, encodes it with libx264, frames it for the dock's wire protocol, and sends it together with the control channel heartbeat. The wire protocol was worked out from USB captures and public documentation; see [docs/](docs/README.md).
+The ScreenDock is a USB-C dock with a built-in 5.5 inch 1280x720 panel. The panel is not a standard display: it receives H.264 video through a vendor HID interface, and the vendor ships drivers only for Windows and macOS. `screendockd` talks to the dock directly through Linux hidraw. It captures the desktop, encodes it with libx264, frames it for the dock's wire protocol, and sends it together with the control channel heartbeat. The wire protocol was worked out from USB captures and public documentation; see [docs/](docs/project/reference/README.md).
 
-Status: the code is complete and tested against files, pipes and a virtual X11 display, but it has not been validated on a real dock. The procedures for doing so are in [docs/hardware-validation.md](docs/hardware-validation.md). Expect rough edges until that is done.
+Status: the code is complete and tested against files, pipes and a virtual X11 display, but it has not been validated on a real dock. The procedures for doing so are in [docs/hardware-validation.md](docs/project/reference/dev/hardware-validation.md). Expect rough edges until that is done.
 
 ## Requirements
 
@@ -45,7 +45,7 @@ A package installs `/usr/bin/screendockd`, the udev rules, the systemd user unit
 
 ## Login prompt on the dock
 
-After a package install, plugging in the dock starts three system services: an Xorg server with the dummy driver, an `xterm` running `login` on it, and `screendockd` mirroring that display. The dock shows a login prompt that takes input from a keyboard attached to the machine. Unplugging the dock stops the services. To turn this off, for example on a desktop that runs the user service, run `sudo systemctl mask screendock-terminal.service screendockd-system.service`. Details are in [docs/install.md](docs/install.md#system-terminal).
+After a package install, plugging in the dock starts three system services: an Xorg server with the dummy driver, an `xterm` running `login` on it, and `screendockd` mirroring that display. The dock shows a login prompt that takes input from a keyboard attached to the machine. Unplugging the dock stops the services. To turn this off, for example on a desktop that runs the user service, run `sudo systemctl mask screendock-terminal.service screendockd-system.service`. Details are in [docs/install.md](docs/project/reference/ops/install.md#system-terminal).
 
 ## Permissions: udev rule and group
 
@@ -90,7 +90,7 @@ The first existing file in this order is used:
 3. `/etc/screendockd/screendock_cfg.toml`, the packaged template.
 4. `config/screendock_cfg.toml` in the repository, for running from a checkout.
 
-`--config PATH` bypasses the order. To customize, copy the template to the per-user path and edit it. Every field is described in [docs/configuration.md](docs/configuration.md).
+`--config PATH` bypasses the order. To customize, copy the template to the per-user path and edit it. Every field is described in [docs/configuration.md](docs/project/reference/dev/configuration.md).
 
 ## Running
 
@@ -102,7 +102,7 @@ This discovers the dock, starts the heartbeat and the session handshake, and str
 
 ## Virtual monitor
 
-`screendockctl set mode extend` gives the dock a monitor of its own to the right of the primary output, and `screendockctl set mode mirror` goes back to showing the whole desktop. `screendockd vdisplay probe` shows what the desktop offers, and `screendockd vdisplay cleanup` removes a monitor a killed daemon left behind. See [docs/virtual-display.md](docs/virtual-display.md).
+`screendockctl set mode extend` gives the dock a monitor of its own to the right of the primary output, and `screendockctl set mode mirror` goes back to showing the whole desktop. `screendockd vdisplay probe` shows what the desktop offers, and `screendockd vdisplay cleanup` removes a monitor a killed daemon left behind. See [docs/virtual-display.md](docs/project/reference/architecture/virtual-display.md).
 
 ## Validation subcommands
 
@@ -114,7 +114,7 @@ This discovers the dock, starts the heartbeat and the session handshake, and str
 | `replay` | yes | Write timing test on MI_01 |
 | `isolate` | yes | Run heartbeat only, video only, or both, to observe the panel |
 
-`run`, `replay` and `isolate` accept `--mi00` and `--mi01` paths, so a regular file can stand in for a node on a dry run. Details and recording instructions are in [docs/hardware-validation.md](docs/hardware-validation.md).
+`run`, `replay` and `isolate` accept `--mi00` and `--mi01` paths, so a regular file can stand in for a node on a dry run. Details and recording instructions are in [docs/hardware-validation.md](docs/project/reference/dev/hardware-validation.md).
 
 ## Troubleshooting
 
@@ -123,8 +123,8 @@ This discovers the dock, starts the heartbeat and the session handshake, and str
 - `encoder ffmpeg unavailable`: the binary was built without `encode-ffmpeg`. Use a packaged build or rebuild with the feature.
 - Capture fails with no session: `DISPLAY` is not set in the service environment. Run `systemctl --user import-environment DISPLAY XAUTHORITY` from your session, or set `capture.x11_display` in the config.
 - The panel shows "Connecting Signal...": the heartbeat is not reaching MI_00 or the handshake has not completed. Check the log for write errors and for `handshake failed` or `session armed` lines.
-- Nothing appears on a Wayland session: build with `capture-wayland`, accept the compositor's share dialog, and see [docs/testing.md](docs/testing.md).
+- Nothing appears on a Wayland session: build with `capture-wayland`, accept the compositor's share dialog, and see [docs/testing.md](docs/project/reference/dev/testing.md).
 
 ## Documentation and license
 
-The documentation index is [docs/README.md](docs/README.md); installation details are in [docs/install.md](docs/install.md). The project is licensed under the terms in [LICENSE](LICENSE).
+The documentation index is [docs/README.md](docs/project/reference/README.md); installation details are in [docs/install.md](docs/project/reference/ops/install.md). The project is licensed under the terms in [LICENSE](LICENSE).

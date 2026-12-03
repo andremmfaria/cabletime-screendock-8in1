@@ -2,7 +2,7 @@
 //!
 //! The client needs only the control socket, so it parses that one section and ignores the rest
 //! of the file: a broken `[daemon]` or `[device]` section does not stop it. The file is found in
-//! the same order the daemon uses (see `docs/configuration.md`): the `SCREENDOCK_CONFIG_PATH`
+//! the same order the daemon uses (see `docs/project/reference/dev/configuration.md`): the `SCREENDOCK_CONFIG_PATH`
 //! variable, the XDG config home, the system wide file and the file of a source checkout. When
 //! no file exists at all, that is not an error: the client falls back to the default socket.
 

@@ -11,7 +11,7 @@
 //!   boundaries.
 //!
 //! **Decision: `tracing` + `tracing-subscriber`.** This daemon's Architecture (see
-//! `docs/architecture.md`) is a single process running several independent
+//! `docs/project/reference/architecture/architecture.md`) is a single process running several independent
 //! threads/loops concurrently - capture, encode, heartbeat, framing/hidraw I/O - and a plain
 //! `log`-style flat line (`"write failed"`) loses which loop/thread/device emitted it the
 //! moment two loops are active at once. `tracing`'s spans let each loop wrap its work in a

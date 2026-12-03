@@ -2,7 +2,7 @@
 //!
 //! The dock receives one message per access unit: a keyframe is a single message bundling
 //! SPS + PPS + SEI + IDR slice, and every inter-frame is a single-NAL message (see
-//! `docs/research/full-protocol-spec-2026-11-21.md`). This module groups an Annex-B byte stream
+//! `docs/project/research/R-002-full-protocol-spec-2026-11-21.md`). This module groups an Annex-B byte stream
 //! (e.g. `ffmpeg ... -f h264 out.h264`) that way, so hardware validation can replay a real,
 //! decodable stream instead of synthetic filler. Start codes are kept on every NAL.
 //!

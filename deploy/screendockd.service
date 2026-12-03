@@ -4,7 +4,7 @@
 # source, copy it to ~/.config/systemd/user/ and point ExecStart at the installed binary.
 # Enable with: systemctl --user enable --now screendockd.service
 # The service needs DISPLAY (X11) or a portal session (Wayland) in the user manager environment.
-# Desktop sessions normally import it; see docs/install.md if capture fails with no session.
+# Desktop sessions normally import it; see docs/project/reference/ops/install.md if capture fails with no session.
 [Unit]
 Description=CABLETIME ScreenDock (CB09W) userspace display driver
 PartOf=graphical-session.target

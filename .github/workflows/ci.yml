@@ -18,6 +18,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Lint the project documents
+        run: python3 ../.github/scripts/lint-project-docs.py
+
       # dtolnay/rust-toolchain is the more actively maintained of the two common
       # toolchain-install actions (actions-rs/toolchain is unmaintained as of this writing).
       # `components` pulls in rustfmt + clippy so the checks below don't need a separate install step.

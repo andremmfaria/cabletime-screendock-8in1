@@ -31,7 +31,7 @@ The backend is chosen once at startup by `create_backend(&config.capture, &confi
 - The root geometry is read at connect time and again on every `retarget`. `retarget` with `CaptureArea::Region` captures exactly that rectangle of the root window: frames from then on have the rectangle's size, and the shared segment is replaced by a larger one when the rectangle needs more bytes than it holds. A rectangle that is empty, starts at a negative coordinate or reaches outside the root window fails with `InvalidTarget` and the previous target stays. `CaptureArea::Whole` returns to the full root window, and the frame rate of the target sets the pacing. The rectangle of a virtual monitor is captured this way; the tests check that exactly the monitor pixels come back on both X11 tiers (see [virtual-display.md](virtual-display.md)).
 - Because the segment is passed as a file descriptor, the server must be reachable through a unix socket. A TCP connection cannot use this backend.
 
-Status: verified against Xvfb with painted content (see [testing.md](testing.md)). Not yet run against a real interactive X11 session.
+Status: verified against Xvfb with painted content (see [testing.md](../dev/testing.md)). Not yet run against a real interactive X11 session.
 
 ## Wayland backend (`adapters/capture/wayland_portal.rs`)
 
@@ -46,7 +46,7 @@ With the feature enabled:
 - `connect_stream(remote, node, width, height, fps)` skips the portal: it connects to the PipeWire socket named by `remote` (the default socket of the environment when `None`) and attaches to `node`, asking for `width` by `height`. Buffers that carry no pixels are skipped.
 - `retarget` switches the running capture between sources. A `Stream` area attaches to that node (the same node with another size counts as another source), `Whole` opens the portal session, and `Region` is refused with `Unsupported`. The new consumer starts before the old one stops, so a failed attach leaves the capture where it was. A change of the frame rate alone only changes the pacing.
 
-Status: attaching to a node is verified against the Mutter stream of a headless GNOME Shell: frames arrive as `Bgrx8888` at the requested size, and retargeting from one stream to another switches the frames (see [hardware-validation.md](hardware-validation.md)). The portal half type-checks against ashpd 0.14. The PipeWire half is compiled by CI with the PipeWire development packages installed; it has not been run, because running it needs a Wayland compositor with a portal and PipeWire. Requires on-session validation (Stage 2 in [testing.md](testing.md)).
+Status: attaching to a node is verified against the Mutter stream of a headless GNOME Shell: frames arrive as `Bgrx8888` at the requested size, and retargeting from one stream to another switches the frames (see [hardware-validation.md](../dev/hardware-validation.md)). The portal half type-checks against ashpd 0.14. The PipeWire half is compiled by CI with the PipeWire development packages installed; it has not been run, because running it needs a Wayland compositor with a portal and PipeWire. Requires on-session validation (Stage 2 in [testing.md](../dev/testing.md)).
 
 ## Command line
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Checks the layer rules of docs/architecture.md with a search for forbidden `crate::` imports.
+# Checks the layer rules of docs/project/reference/architecture/architecture.md with a search for forbidden `crate::` imports.
 # usage: deploy/check-layers.sh [crate-dir...]
 #   Without arguments every directory under src/ that holds a Cargo.toml and a src directory is checked.
 # Test only imports are allowed in an explicit list of files, and only below the first `#[cfg(test)]`

@@ -1,6 +1,6 @@
 # Virtual display
 
-The dock can show a monitor of its own instead of a copy of an existing screen. This page describes how the monitor is made on X11, where it is placed, how its changes are undone and how the pieces fit the display port. The `[virtual_display]` keys are in [configuration.md](configuration.md).
+The dock can show a monitor of its own instead of a copy of an existing screen. This page describes how the monitor is made on X11, where it is placed, how its changes are undone and how the pieces fit the display port. The `[virtual_display]` keys are in [configuration.md](../dev/configuration.md).
 
 ## Display port
 
@@ -55,9 +55,9 @@ Status: the portal display is tested against a mocked portal (token handling, ti
 - The calls run through the `MutterCalls` trait. The zbus implementation drives them on a private single threaded runtime, and tests replace it with a recording double.
 - The Mutter display needs the `capture-wayland` feature, which brings in `zbus`.
 
-Measured on headless GNOME Shell 50.1 (see [hardware-validation.md](hardware-validation.md)): the stream is `BGRx`, the frames come at the requested size (1280x720, 1600x900 and 800x600 were asked for and delivered), the first consumer of a new node gets a frame at once, and later frames come when the shell repaints the monitor. A desktop that is not repainted produces no further frames, and a new consumer or a new size on a node that was already read gets a frame only after the next repaint.
+Measured on headless GNOME Shell 50.1 (see [hardware-validation.md](../dev/hardware-validation.md)): the stream is `BGRx`, the frames come at the requested size (1280x720, 1600x900 and 800x600 were asked for and delivered), the first consumer of a new node gets a frame at once, and later frames come when the shell repaints the monitor. A desktop that is not repainted produces no further frames, and a new consumer or a new size on a node that was already read gets a frame only after the next repaint.
 
-Status: validated on headless GNOME Shell with a software renderer: the provider reports the service and the policy picks Mutter, and switching the mode through the monitor manager creates the monitor, delivers frames of the configured size through the capture and removes the node again. A headless shell has no client on the virtual monitor (a Wayland client sees only the output made with `--virtual-monitor`), so the frames show the shell's background. GNOME on a real GPU session requires validation, using the checklist in [hardware-validation.md](hardware-validation.md).
+Status: validated on headless GNOME Shell with a software renderer: the provider reports the service and the policy picks Mutter, and switching the mode through the monitor manager creates the monitor, delivers frames of the configured size through the capture and removes the node again. A headless shell has no client on the virtual monitor (a Wayland client sees only the output made with `--virtual-monitor`), so the frames show the shell's background. GNOME on a real GPU session requires validation, using the checklist in [hardware-validation.md](../dev/hardware-validation.md).
 
 ## Sway headless output
 
@@ -95,7 +95,7 @@ A failed step during creation undoes the steps before it and removes the file.
 
 ## Switching modes while the daemon runs
 
-`screendockctl set mode extend` and `screendockctl set mode mirror` switch between a virtual monitor and the whole desktop without restarting the daemon, and `screendockctl reload` applies a changed `[virtual_display]` section the same way. The switch goes through the change transaction of [control.md](control.md): prepare checks that the desktop can host a monitor and encodes a test frame, commit creates or removes the monitor, retargets capture and rebuilds the encoder with a fresh keyframe, verify watches the session. A failed step is rolled back, which removes a monitor that was just created. Without a handshake (`--no-handshake`) a switch that keeps the picture size needs no dock cycle.
+`screendockctl set mode extend` and `screendockctl set mode mirror` switch between a virtual monitor and the whole desktop without restarting the daemon, and `screendockctl reload` applies a changed `[virtual_display]` section the same way. The switch goes through the change transaction of [control.md](../ops/control.md): prepare checks that the desktop can host a monitor and encodes a test frame, commit creates or removes the monitor, retargets capture and rebuilds the encoder with a fresh keyframe, verify watches the session. A failed step is rolled back, which removes a monitor that was just created. Without a handshake (`--no-handshake`) a switch that keeps the picture size needs no dock cycle.
 
 | Change | Effect |
 |---|---|

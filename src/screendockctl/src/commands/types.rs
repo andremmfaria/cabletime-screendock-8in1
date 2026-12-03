@@ -9,7 +9,7 @@ use clap::{Parser, Subcommand};
 #[derive(Debug, Parser)]
 #[command(name = "screendockctl", version, arg_required_else_help = true)]
 pub(super) struct Cli {
-    /// Config file path. Defaults to the resolution order in docs/configuration.md. Only its
+    /// Config file path. Defaults to the resolution order in docs/project/reference/dev/configuration.md. Only its
     /// `[control]` section is read; without any config file the default socket is used.
     #[arg(long, global = true, value_name = "PATH")]
     pub(super) config: Option<PathBuf>,

@@ -15,7 +15,7 @@ CI builds a `.deb`, an `.rpm` and a `.crate` for each workspace member for each 
 | `/lib/udev/rules.d/98-screendock-system.rules` (deb), `/usr/lib/udev/rules.d/98-screendock-system.rules` (rpm) | The udev rule that starts the system terminal when the dock is plugged in |
 | `/etc/screendockd/xorg.conf`, `/etc/screendockd/xorg.conf.d/` | X server config of the system terminal (a conffile in the `.deb`, a noreplace config file in the `.rpm`) and an empty config directory |
 | `/usr/libexec/screendockd/xorg-start`, `terminal-start` | The launchers the units call |
-| `/etc/screendockd/screendock_cfg.toml` | Template config, third in the [resolution order](configuration.md#config-file) |
+| `/etc/screendockd/screendock_cfg.toml` | Template config, third in the [resolution order](../dev/configuration.md#config-file) |
 | `/usr/share/doc/screendockd/` | `README.md`, `install.md`, `configuration.md`, `control.md` and `virtual-display.md` |
 
 On GNOME under Wayland, extend mode needs a running PipeWire and the Mutter ScreenCast service of the session, which a normal GNOME session provides; no further package is needed. The portal path needs `xdg-desktop-portal` and a portal backend for the desktop.
@@ -110,7 +110,7 @@ A unit in `~/.config/systemd/user/` takes precedence over the packaged one.
 
 ## Build from source
 
-See the root `README.md` for the feature table. Build requirements for each feature are listed in [encoding.md](encoding.md#libx264-encoder-feature-encode-ffmpeg) and [capture.md](capture.md#wayland-backend-adapterscapturewayland_portalrs). Quality checks are in [testing.md](testing.md).
+See the root `README.md` for the feature table. Build requirements for each feature are listed in [encoding.md](../architecture/encoding.md#libx264-encoder-feature-encode-ffmpeg) and [capture.md](../architecture/capture.md#wayland-backend-adapterscapturewayland_portalrs). Quality checks are in [testing.md](../dev/testing.md).
 
 ## Verification
 

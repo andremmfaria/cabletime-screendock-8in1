@@ -4,7 +4,7 @@
 
 `screendockd` is an independent, unofficial Linux userspace daemon for the CABLETIME ScreenDock (CB09W, USB 1de1:f201). The dock's built-in 5.5 inch 1280x720 panel receives H.264 video through a vendor HID interface. The daemon captures a desktop output, encodes it to H.264 with libx264, frames it for the dock's wire protocol and writes it to the MI_01 hidraw node, while a heartbeat and the session handshake run on MI_00. It is not a kernel driver: `hid-generic` already exposes both interfaces as `/dev/hidrawN` nodes, and `screendockd` is one native Rust program that owns capture, encoding, framing and both HID channels.
 
-The wire facts come from the full protocol specification and the Linux driver feasibility study in [research/](research/). The implementation is written from the prose of those documents only, and no vendor code, decompiled output or vendor binary is part of the repository. The project is licensed under the MIT license (see `LICENSE`), and the README states that it is not affiliated with or endorsed by CableTime.
+The wire facts come from the full protocol specification and the Linux driver feasibility study in [research/](../../research/). The implementation is written from the prose of those documents only, and no vendor code, decompiled output or vendor binary is part of the repository. The project is licensed under the MIT license (see `LICENSE`), and the README states that it is not affiliated with or endorsed by CableTime.
 
 ## Scope
 
@@ -14,10 +14,10 @@ Supported:
 - The MI_00 session: heartbeat, reader for the dock's messages, handshake, silent-dock arming, loss detection and the dock cycle for a size change. See [protocol-implementation.md](protocol-implementation.md).
 - Capture from X11 (XShm) and, with the `capture-wayland` feature, from Wayland through the desktop portal and PipeWire. See [capture.md](capture.md).
 - H.264 Constrained Baseline encoding without B-frames through libx264 (feature `encode-ffmpeg`), keyframe bundles of SPS, PPS, SEI and IDR as one message, single-NAL inter-frames. See [encoding.md](encoding.md).
-- A configurable picture size with the width and height carried in every video header. See [daemon.md](daemon.md#resolution).
+- A configurable picture size with the width and height carried in every video header. See [daemon.md](../ops/daemon.md#resolution).
 - Mirror mode and extend mode, where the daemon creates a monitor for the dock on X11 (RandR), GNOME (Mutter), sway (headless output) or through the portal. See [virtual-display.md](virtual-display.md).
-- A control socket and the `screendockctl` command to read and change settings while the daemon runs. See [control.md](control.md).
-- Packages (`.deb` and `.rpm`), a udev rule, a systemd user unit and a template config. See [install.md](install.md).
+- A control socket and the `screendockctl` command to read and change settings while the daemon runs. See [control.md](../ops/control.md).
+- Packages (`.deb` and `.rpm`), a udev rule, a systemd user unit and a template config. See [install.md](../ops/install.md).
 
 Not covered:
 
@@ -75,7 +75,7 @@ Values with distinct meaning have distinct types: `Mi00Path` and `Mi01Path` in `
 
 ### 7. Typed errors in libraries, `anyhow` at the boundary
 
-Each directory declares its error enums with `thiserror` in `types.rs` (`FramingError`, `DiscoveryError`, `CaptureError`, `EncodeError`, `TransportError`, `SessionError`, `ConfigError` and others). `cli` is the application boundary and uses `anyhow` with context, so a failure prints a readable chain and exits nonzero. Startup is fail fast: configuration, discovery, opening nodes, backend, encoder and the first heartbeat each end the process on failure. After startup a failed capture, encode or write is logged and counted, and the loop continues; see [daemon.md](daemon.md#errors-after-startup).
+Each directory declares its error enums with `thiserror` in `types.rs` (`FramingError`, `DiscoveryError`, `CaptureError`, `EncodeError`, `TransportError`, `SessionError`, `ConfigError` and others). `cli` is the application boundary and uses `anyhow` with context, so a failure prints a readable chain and exits nonzero. Startup is fail fast: configuration, discovery, opening nodes, backend, encoder and the first heartbeat each end the process on failure. After startup a failed capture, encode or write is logged and counted, and the loop continues; see [daemon.md](../ops/daemon.md#errors-after-startup).
 
 ### 8. Mechanism and policy separation
 
@@ -83,7 +83,7 @@ Mechanism code moves bytes and calls the system; policy code decides what they m
 
 ### 9. Configuration and logging in `utils`
 
-`utils/config.rs` loads one TOML file with `serde` and `toml`. The path is the first existing of `SCREENDOCK_CONFIG_PATH`, `$XDG_CONFIG_HOME/screendockd/screendock_cfg.toml` (through the `dirs` crate), `/etc/screendockd/screendock_cfg.toml` and `config/screendock_cfg.toml` in the repository; see [configuration.md](configuration.md). `utils/logging.rs` initializes `tracing` and `tracing-subscriber` with the level from `daemon.log_level`, overridden by `RUST_LOG`. Spans such as `video_loop` mark which loop emitted a line, since several loops run at once.
+`utils/config.rs` loads one TOML file with `serde` and `toml`. The path is the first existing of `SCREENDOCK_CONFIG_PATH`, `$XDG_CONFIG_HOME/screendockd/screendock_cfg.toml` (through the `dirs` crate), `/etc/screendockd/screendock_cfg.toml` and `config/screendock_cfg.toml` in the repository; see [configuration.md](../dev/configuration.md). `utils/logging.rs` initializes `tracing` and `tracing-subscriber` with the level from `daemon.log_level`, overridden by `RUST_LOG`. Spans such as `video_loop` mark which loop emitted a line, since several loops run at once.
 
 ### Conventions that follow from these
 
@@ -113,9 +113,9 @@ Cargo features: `tools` (default), `capture-wayland` and `encode-ffmpeg`; see [a
 
 ## Validation status
 
-- Automated: unit tests, integration tests against a simulated dock, regular files, pipes, Xvfb, Xorg with the dummy driver, headless sway and headless GNOME Shell, and libx264 output decoded with the `ffmpeg` tool. See [testing.md](testing.md).
-- On the dock: partially validated. The procedures and the status of each item are in [hardware-validation.md](hardware-validation.md).
-- The size comparison script `deploy/compare_sizes.sh` measures the sent picture against the captured screen without the dock; see [testing.md](testing.md#picture-size-comparison).
+- Automated: unit tests, integration tests against a simulated dock, regular files, pipes, Xvfb, Xorg with the dummy driver, headless sway and headless GNOME Shell, and libx264 output decoded with the `ffmpeg` tool. See [testing.md](../dev/testing.md).
+- On the dock: partially validated. The procedures and the status of each item are in [hardware-validation.md](../dev/hardware-validation.md).
+- The size comparison script `deploy/compare_sizes.sh` measures the sent picture against the captured screen without the dock; see [testing.md](../dev/testing.md#picture-size-comparison).
 
 ## Known limits
 

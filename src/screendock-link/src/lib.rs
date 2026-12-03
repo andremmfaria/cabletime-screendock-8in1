@@ -4,7 +4,7 @@
 //!
 //! The crate holds nothing that only builds on Linux apart from `libc` under `cfg(unix)`, so a
 //! program that draws its own frames can use it without a screen capture stack. See
-//! `docs/architecture.md` for the layers.
+//! `docs/project/reference/architecture/architecture.md` for the layers.
 
 pub mod adapters;
 pub mod core;
