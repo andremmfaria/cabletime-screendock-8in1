@@ -22,7 +22,8 @@ use windows::Win32::Media::MediaFoundation::{
     MFTEnumEx, MFT_FRIENDLY_NAME_Attribute, MFVideoFormat_H264, MFVideoFormat_NV12,
     MFVideoInterlace_Progressive, MFSTARTUP_FULL, MFT_CATEGORY_VIDEO_ENCODER,
     MFT_ENUM_FLAG_HARDWARE, MFT_ENUM_FLAG_SORTANDFILTER, MFT_ENUM_FLAG_SYNCMFT,
-    MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, MFT_MESSAGE_NOTIFY_START_OF_STREAM, MFT_OUTPUT_DATA_BUFFER,
+    MFT_MESSAGE_COMMAND_DRAIN, MFT_MESSAGE_NOTIFY_BEGIN_STREAMING,
+    MFT_MESSAGE_NOTIFY_END_OF_STREAM, MFT_MESSAGE_NOTIFY_START_OF_STREAM, MFT_OUTPUT_DATA_BUFFER,
     MFT_OUTPUT_STREAM_PROVIDES_SAMPLES, MF_E_TRANSFORM_NEED_MORE_INPUT, MF_LOW_LATENCY,
     MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE,
     MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE,
@@ -422,6 +423,7 @@ impl MediaFoundationEncoder {
             cache: ParameterSetCache::new(),
             force_keyframe: true,
             pts_100ns: 0,
+            drained: false,
         })
     }
 
@@ -547,6 +549,45 @@ impl MediaFoundationEncoder {
             }
         }
         Ok(messages)
+    }
+
+    /// Flushes buffered frames out of the encoder: sends `MFT_MESSAGE_NOTIFY_END_OF_STREAM`
+    /// then `MFT_MESSAGE_COMMAND_DRAIN`, and drains every sample `ProcessOutput` has ready
+    /// once the transform has seen them. Call this once encoding is finished, or before
+    /// dropping or replacing the encoder (for example when the dock stream restarts and the
+    /// pipeline rebuilds its encoder): the software H.264 encoder MFT observed on
+    /// `windows-latest` CI holds a few frames' worth of internal latency, and without this
+    /// call those frames are silently lost rather than ever reaching `encode`'s return value
+    /// (the symptom that led to this method: 30 submitted frames, 25 encoder output
+    /// messages). `Drop` also calls this, as a best-effort cleanup for a caller that forgets
+    /// to call it directly; idempotent either way, a second call returns no further messages.
+    pub fn flush(&mut self) -> Result<Vec<VideoMessage>, EncodeError> {
+        if self.drained {
+            return Ok(Vec::new());
+        }
+        self.drained = true;
+        // SAFETY: documented IMFTransform lifecycle messages; neither takes a payload.
+        unsafe {
+            self.transform
+                .ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0)
+                .map_err(|e| hr_err("IMFTransform::ProcessMessage END_OF_STREAM", e))?;
+            self.transform
+                .ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0)
+                .map_err(|e| hr_err("IMFTransform::ProcessMessage DRAIN", e))?;
+        }
+        self.drain_output()
+    }
+}
+
+impl Drop for MediaFoundationEncoder {
+    fn drop(&mut self) {
+        // Best-effort cleanup only: nothing reads these messages once the encoder is being
+        // dropped, so this cannot recover frames a caller needed and never flushed itself; it
+        // only keeps the underlying transform from being torn down mid-flush when a caller
+        // forgot the explicit `flush` call (see that method's doc comment).
+        if let Err(e) = self.flush() {
+            tracing::debug!(error = %e, "could not drain the Media Foundation encoder on drop");
+        }
     }
 }
 

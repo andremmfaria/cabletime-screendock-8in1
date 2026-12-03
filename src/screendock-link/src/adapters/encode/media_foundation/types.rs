@@ -50,4 +50,8 @@ pub struct MediaFoundationEncoder {
     pub(super) cache: ParameterSetCache,
     pub(super) force_keyframe: bool,
     pub(super) pts_100ns: i64,
+    /// Set once [`flush`](super::encoder::MediaFoundationEncoder::flush) has sent the
+    /// end-of-stream and drain messages, so a second call (including the one `Drop` makes)
+    /// does not resend them to an already-drained transform.
+    pub(super) drained: bool,
 }
