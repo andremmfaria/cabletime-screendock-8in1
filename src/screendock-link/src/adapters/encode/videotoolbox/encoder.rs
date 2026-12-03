@@ -1,10 +1,12 @@
 //! The real VideoToolbox H.264 encoder: [`VideoToolboxEncoder`] opens one
 //! `VTCompressionSession` configured for low latency CBR from [`VtEncoderConfig`], feeds it
-//! NV12-converted frames wrapped in a `CVPixelBuffer`, and implements [`Encoder`] by forcing
-//! the session to complete every pending frame synchronously, then draining whatever the
-//! output callback collected: each sample's AVCC NAL units (plus the format description's
-//! SPS/PPS on a keyframe) converted to Annex-B before the usual `messages_from_packet`
-//! bundling policy.
+//! NV12-converted frames wrapped in a `CVPixelBuffer`, and implements [`Encoder`] by draining
+//! whatever the output callback has collected after each frame: each sample's AVCC NAL units
+//! (plus the format description's SPS/PPS on a keyframe) converted to Annex-B before the usual
+//! `messages_from_packet` bundling policy. VideoToolbox is free to hold frames back internally
+//! (lookahead, an async hardware path); [`VideoToolboxEncoder::flush`] forces the session to
+//! emit everything still pending, the same latency the Media Foundation MFT showed on
+//! `windows-latest` CI.
 //!
 //! Every VideoToolbox session property this module sets beyond input/output geometry is best
 //! effort: `VTSessionSetProperty` returning anything other than `noErr` is logged and ignored,
@@ -341,7 +343,68 @@ impl VideoToolboxEncoder {
             force_keyframe: true,
             pts: 0,
             pending,
+            flushed: false,
         })
+    }
+
+    /// Drains whatever the output callback has collected so far, converting each sample's
+    /// Annex-B bytes to dock messages after [`ParameterSetCache`] has made sure a keyframe
+    /// carries its parameter sets. Used by both `encode` (after each frame) and `flush` (after
+    /// forcing the session to emit every pending sample).
+    fn drain_pending(&mut self) -> Result<Vec<VideoMessage>, EncodeError> {
+        let (packets, error) = {
+            let mut guard = self.pending.lock().unwrap();
+            (std::mem::take(&mut guard.messages), guard.error.take())
+        };
+        if let Some(error) = error {
+            return Err(EncodeError::Backend(error));
+        }
+
+        let mut messages = Vec::new();
+        for packet in packets {
+            let fixed = self
+                .cache
+                .ensure_before_idr(&packet)
+                .map_err(EncodeError::from)?;
+            messages.extend(messages_from_packet(&fixed)?);
+        }
+        Ok(messages)
+    }
+
+    /// Flushes buffered frames out of the session: calls `VTCompressionSessionCompleteFrames`
+    /// with `kCMTimeInvalid` (force every pending frame to be emitted) and drains whatever the
+    /// output callback produced. Call this once encoding is finished, or before dropping or
+    /// replacing the encoder: VideoToolbox is free to hold frames back internally (the same
+    /// latency the Media Foundation MFT showed on `windows-latest` CI, see
+    /// `media_foundation::encoder::flush`'s doc comment), and without this call those frames
+    /// never reach `encode`'s return value at all. Idempotent: a second call returns no further
+    /// messages. `Drop` also calls this as a best-effort cleanup for a caller that forgets to
+    /// call it directly. Invalidates the session once done, matching VideoToolbox's documented
+    /// teardown order (`VTCompressionSessionInvalidate` before the session is released); no
+    /// further `encode` call is valid on this encoder afterward.
+    pub fn flush(&mut self) -> Result<Vec<VideoMessage>, EncodeError> {
+        if self.flushed {
+            return Ok(Vec::new());
+        }
+        self.flushed = true;
+        // SAFETY: session is live for the call; kCMTimeInvalid asks for every pending frame to
+        // be emitted before this returns.
+        let status = unsafe { self.session.complete_frames(kCMTimeInvalid) };
+        if status != 0 {
+            return Err(setup_err(
+                "VTCompressionSessionCompleteFrames (flush)",
+                status,
+            ));
+        }
+        let messages = self.drain_pending()?;
+        // SAFETY: the session has just completed every pending frame and this encoder will not
+        // call encode_frame or complete_frames on it again (flushed is now set); invalidate is
+        // documented to be safe to call on an already-completed session and must be called
+        // before the session's own CFRelease (handled by CFRetained's Drop impl on `self.session`).
+        unsafe {
+            self.session.invalidate();
+        }
+        Ok(messages)
     }
 
     /// Wraps one NV12-converted frame in a `CVPixelBuffer` the compression session can read
@@ -509,34 +572,10 @@ impl Encoder for VideoToolboxEncoder {
         if status != 0 {
             return Err(setup_err("VTCompressionSessionEncodeFrame", status));
         }
-        // SAFETY: session is live for the call; kCMTimeInvalid asks for every pending frame to
-        // be emitted before this returns, guaranteeing the output callback above has already
-        // run for this frame by the time this function returns.
-        let complete_status = unsafe { self.session.complete_frames(kCMTimeInvalid) };
-        if complete_status != 0 {
-            return Err(setup_err(
-                "VTCompressionSessionCompleteFrames",
-                complete_status,
-            ));
-        }
-
-        let (packets, error) = {
-            let mut guard = self.pending.lock().unwrap();
-            (std::mem::take(&mut guard.messages), guard.error.take())
-        };
-        if let Some(error) = error {
-            return Err(EncodeError::Backend(error));
-        }
-
-        let mut messages = Vec::new();
-        for packet in packets {
-            let fixed = self
-                .cache
-                .ensure_before_idr(&packet)
-                .map_err(EncodeError::from)?;
-            messages.extend(messages_from_packet(&fixed)?);
-        }
-        Ok(messages)
+        // VideoToolbox is free to hold this frame's output back internally (lookahead, an
+        // async hardware path); whatever the output callback has produced so far is drained
+        // here, and anything still held back is only recovered by an explicit `flush` call.
+        self.drain_pending()
     }
 
     fn request_keyframe(&mut self) {
@@ -560,5 +599,17 @@ impl Encoder for VideoToolboxEncoder {
 
     fn supports_live_rate(&self) -> bool {
         true
+    }
+}
+
+impl Drop for VideoToolboxEncoder {
+    fn drop(&mut self) {
+        // Best-effort cleanup only: nothing reads these messages once the encoder is being
+        // dropped, so this cannot recover frames a caller needed and never flushed itself; it
+        // only keeps the session from being released while it might still be holding frames
+        // back, mirroring `media_foundation::encoder`'s own `Drop` impl.
+        if let Err(e) = self.flush() {
+            tracing::debug!(error = %e, "could not flush the VideoToolbox encoder on drop");
+        }
     }
 }

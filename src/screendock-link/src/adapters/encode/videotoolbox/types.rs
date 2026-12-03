@@ -48,8 +48,13 @@ pub struct VideoToolboxEncoder {
     pub(super) cache: ParameterSetCache,
     pub(super) force_keyframe: bool,
     pub(super) pts: i64,
-    /// Compressed messages the output callback has produced, drained by `encode` once
-    /// `complete_frames` has forced the session to emit every pending sample synchronously.
-    /// Shared with the callback (which runs on a VideoToolbox-owned thread) through a `Mutex`.
+    /// Compressed messages the output callback has produced, drained by `encode` after each
+    /// `encode_frame` call and by `flush` after forcing the session to emit every pending
+    /// sample. Shared with the callback (which runs on a VideoToolbox-owned thread) through a
+    /// `Mutex`.
     pub(super) pending: Arc<Mutex<super::encoder::Pending>>,
+    /// Set once [`flush`](super::encoder::VideoToolboxEncoder::flush) has forced the session to
+    /// complete and invalidated it, so a second call (including the one `Drop` makes) does not
+    /// resend `complete_frames`/`invalidate` to an already torn down session.
+    pub(super) flushed: bool,
 }

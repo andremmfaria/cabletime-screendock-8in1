@@ -355,13 +355,21 @@ jobs:
       - name: Lint the link crate with encode-vt
         run: cargo clippy -p screendock-link --all-targets --features encode-vt -- -D warnings
 
+      # The encode_vt test target decodes the encoder's own output with the ffmpeg command
+      # line tool (tests/encode_vt/decode.rs) rather than a hand-built VTDecompressionSession,
+      # mirroring how the encode-ffmpeg tests already decode their own output on Linux.
+      - name: Install ffmpeg
+        run: brew install ffmpeg
+
       # Includes the encode_vt test target: a smoke test that opens a VideoToolbox H.264
       # compression session (hardware preferred, software as the fallback every macOS install
       # ships, since no kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder key
       # is set) and asserts the first message is a keyframe bundle carrying SPS and PPS and
       # every message is non-empty Annex-B. If no session can be created at all, the test fails
-      # loudly with the OSStatus the create call returned, rather than silently passing. A full
-      # decode-and-PSNR check against the source frames is not in this job; it is tracked as
-      # P-001-T53 (see docs/project/plans/P-001-hub/remaining-tasks.md).
+      # loudly with the OSStatus the create call returned, rather than silently passing. A
+      # third test encodes 30 frames, flushes, decodes the result with ffmpeg and checks the
+      # decoded Y plane against the source frames with PSNR, catching an encoder that holds
+      # frames back internally with no way to recover them (see
+      # `VideoToolboxEncoder::flush`'s doc comment).
       - name: Test the link crate with encode-vt
         run: cargo test -p screendock-link --features encode-vt --verbose
