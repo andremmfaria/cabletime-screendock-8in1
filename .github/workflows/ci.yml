@@ -320,3 +320,48 @@ jobs:
 
       - name: Lint the test support crate
         run: cargo clippy -p screendock-testkit --all-targets -- -D warnings
+
+  # VideoToolbox H.264 encoder (feature encode-vt): a separate job from the one above so a
+  # failure here never blocks the hidapi transport job, and the other way around. The real
+  # encoder depends on the objc2-video-toolbox/objc2-core-media/objc2-core-video/
+  # objc2-core-foundation bindings crates (cfg(target_os = "macos") only, see
+  # docs/project/decisions.md D-022), pure Rust with no build-time SDK requirement.
+  macos-encode-vt:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: src
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo registry and build output
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src
+          key: macos-encode-vt
+
+      - name: Check formatting (cargo fmt)
+        run: cargo fmt --all --check
+
+      - name: Build the link crate with encode-vt
+        run: cargo build -p screendock-link --features encode-vt --verbose
+
+      - name: Lint the link crate with encode-vt
+        run: cargo clippy -p screendock-link --all-targets --features encode-vt -- -D warnings
+
+      # Includes the encode_vt test target: a smoke test that opens a VideoToolbox H.264
+      # compression session (hardware preferred, software as the fallback every macOS install
+      # ships, since no kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder key
+      # is set) and asserts the first message is a keyframe bundle carrying SPS and PPS and
+      # every message is non-empty Annex-B. If no session can be created at all, the test fails
+      # loudly with the OSStatus the create call returned, rather than silently passing. A full
+      # decode-and-PSNR check against the source frames is not in this job; it is tracked as
+      # P-001-T53 (see docs/project/plans/P-001-hub/remaining-tasks.md).
+      - name: Test the link crate with encode-vt
+        run: cargo test -p screendock-link --features encode-vt --verbose

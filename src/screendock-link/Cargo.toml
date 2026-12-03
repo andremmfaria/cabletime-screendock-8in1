@@ -74,6 +74,50 @@ windows = { version = "0.61", features = [
 io-kit-sys = "0.5"
 core-foundation-sys = "0.8"
 mach2 = "0.5"
+# adapters/encode/videotoolbox/encoder.rs (feature `encode-vt`): VTCompressionSession, the
+# compression properties and the VTSession property calls. Pure Rust bindings (no build script
+# beyond the same kind of link-lib directives io-kit-sys emits), so a `cargo check` needs
+# neither a macOS SDK nor a C compiler, same reasoning as D-021; see docs/project/decisions.md
+# D-022 for why this crate family was chosen over hand-written extern blocks.
+objc2-video-toolbox = { version = "0.3", default-features = false, features = [
+    "std",
+    "VTBase",
+    "VTCompressionSession",
+    "VTCompressionProperties",
+    "VTErrors",
+    "VTSession",
+    "objc2-core-media",
+    "objc2-core-video",
+] }
+# CMSampleBuffer, CMBlockBuffer, CMFormatDescription (H.264 parameter sets) and CMTime: the
+# encoder's output and timing types.
+objc2-core-media = { version = "0.3", default-features = false, features = [
+    "std",
+    "CMSampleBuffer",
+    "CMBlockBuffer",
+    "CMFormatDescription",
+    "CMTime",
+] }
+# CVPixelBuffer (the encoder's input image type) and CVImageBuffer, the type
+# VTCompressionSession::encode_frame actually takes.
+objc2-core-video = { version = "0.3", default-features = false, features = [
+    "std",
+    "CVBase",
+    "CVBuffer",
+    "CVImageBuffer",
+    "CVPixelBuffer",
+    "CVReturn",
+] }
+# CFType, CFDictionary, CFRetained and CFString: only named for the pointer casts that bridge
+# core-foundation-sys's dictionaries and numbers (already used by device_macos.rs) into the
+# types objc2-video-toolbox's own function signatures expect; this crate builds no
+# CFDictionary/CFNumber of its own through objc2-core-foundation's own constructors.
+objc2-core-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "CFBase",
+    "CFDictionary",
+    "CFString",
+] }
 
 [features]
 default = []
@@ -81,6 +125,10 @@ encode-ffmpeg = ["dep:ffmpeg-next"]
 # adapters/encode/media_foundation: the pure config/NV12/parameter-set logic builds and tests on
 # every platform; only the `cfg(windows)` encoder module needs a Windows host to run.
 encode-mf = []
+# adapters/encode/videotoolbox: the pure config/avcc logic builds and tests on every platform;
+# only the `cfg(target_os = "macos")` encoder module needs a Mac host (or the macos-encode-vt
+# CI job) to run.
+encode-vt = []
 transport-hidapi = []
 
 [dev-dependencies]
@@ -105,3 +153,8 @@ path = "tests/session/main.rs"
 name = "encode_mf"
 path = "tests/encode_mf/main.rs"
 required-features = ["encode-mf"]
+
+[[test]]
+name = "encode_vt"
+path = "tests/encode_vt/main.rs"
+required-features = ["encode-vt"]

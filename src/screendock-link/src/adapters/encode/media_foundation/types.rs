@@ -1,8 +1,12 @@
-//! Types of the Media Foundation encoder adapter: the pure config and parameter set cache
-//! (built and tested on every platform) and the live encoder handle (`cfg(windows)` only).
+//! Types of the Media Foundation encoder adapter: the pure config (built and tested on every
+//! platform) and the live encoder handle (`cfg(windows)` only). The parameter set cache is
+//! shared with every other native encoder adapter; see
+//! `adapters::encode::common::types::ParameterSetCache`.
 
 #[cfg(windows)]
 use windows::Win32::Media::MediaFoundation::IMFTransform;
+
+pub use crate::adapters::encode::common::types::ParameterSetCache;
 
 /// The Media Foundation attributes and codec properties derived from
 /// [`EncoderSettings`](crate::ports::encode::EncoderSettings): low
@@ -29,17 +33,6 @@ pub struct MfEncoderConfig {
     pub low_latency: bool,
     /// One sample's duration in 100-nanosecond units, Media Foundation's native time unit.
     pub sample_duration_100ns: i64,
-}
-
-/// Caches the most recently seen SPS and PPS NAL units (start code included) so a keyframe
-/// packet that lacks them can still be bundled correctly by
-/// [`messages_from_packet`](crate::adapters::encode::messages_from_packet). Media Foundation's
-/// H.264 encoder MFT is documented to repeat the sequence header on every keyframe, but is not
-/// required to; this cache makes the dock stream correct either way.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ParameterSetCache {
-    pub(super) sps: Option<Vec<u8>>,
-    pub(super) pps: Option<Vec<u8>>,
 }
 
 /// A live H.264 MFT bound to one input/output stream pair, implementing

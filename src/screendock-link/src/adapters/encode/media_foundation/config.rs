@@ -1,7 +1,11 @@
 //! Maps [`EncoderSettings`] onto [`MfEncoderConfig`]. Pure arithmetic, no Media Foundation
-//! calls, so it is exercised by unit tests on every platform.
+//! calls, so it is exercised by unit tests on every platform. The actual bitrate/GOP/low
+//! latency mapping lives once in `adapters::encode::common::config::settings_to_tuning`,
+//! shared with the VideoToolbox adapter; this module only adds the Media Foundation specific
+//! 100ns sample duration on top of it.
 
 use super::types::MfEncoderConfig;
+use crate::adapters::encode::common::config::settings_to_tuning;
 use crate::ports::encode::EncoderSettings;
 
 /// One sample's duration in 100-nanosecond units at `fps` frames per second (Media Foundation's
@@ -16,16 +20,16 @@ fn sample_duration_100ns(fps: u32) -> i64 {
 /// keyframe interval clamped to at least one picture, and low latency mode is always requested
 /// so a sample's output is never held back waiting for lookahead.
 pub fn settings_to_mf_config(settings: &EncoderSettings) -> MfEncoderConfig {
-    let bitrate_bps = settings.bitrate_kbps.saturating_mul(1000);
+    let tuning = settings_to_tuning(settings);
     MfEncoderConfig {
-        width: settings.geometry.width().0,
-        height: settings.geometry.height().0,
-        frame_rate_num: settings.fps.max(1),
-        frame_rate_den: 1,
-        mean_bitrate: bitrate_bps,
-        max_bitrate: bitrate_bps,
-        gop_size: settings.keyframe_interval.max(1),
-        low_latency: true,
+        width: tuning.width,
+        height: tuning.height,
+        frame_rate_num: tuning.frame_rate_num,
+        frame_rate_den: tuning.frame_rate_den,
+        mean_bitrate: tuning.bitrate_bps,
+        max_bitrate: tuning.bitrate_bps,
+        gop_size: tuning.gop_size,
+        low_latency: tuning.low_latency,
         sample_duration_100ns: sample_duration_100ns(settings.fps),
     }
 }

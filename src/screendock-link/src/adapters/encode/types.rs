@@ -30,6 +30,10 @@ pub enum EncoderKind {
     /// transform on `cfg(windows)`, see `adapters::encode::media_foundation`).
     #[cfg(feature = "encode-mf")]
     MediaFoundation,
+    /// macOS VideoToolbox H.264 compression session (feature `encode-vt`; only buildable for
+    /// the real session on `cfg(target_os = "macos")`, see `adapters::encode::videotoolbox`).
+    #[cfg(feature = "encode-vt")]
+    VideoToolbox,
     /// Replay of an Annex-B file.
     Prerecorded(PathBuf),
 }

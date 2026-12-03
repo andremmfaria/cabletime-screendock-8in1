@@ -17,12 +17,15 @@
 //! - [`prerecorded::PrerecordedEncoder`]: replays messages split from an Annex-B file, needs no
 //!   native libraries, used to test the daemon without libav.
 
+pub mod common;
 #[cfg(feature = "encode-ffmpeg")]
 pub mod ffmpeg;
 #[cfg(feature = "encode-mf")]
 pub mod media_foundation;
 pub mod prerecorded;
 pub mod types;
+#[cfg(feature = "encode-vt")]
+pub mod videotoolbox;
 
 pub use self::types::EncoderKind;
 use crate::ports::encode::{EncodeError, Encoder, EncoderSettings, VideoMessage};
@@ -54,6 +57,20 @@ pub fn create_encoder(
                 Err(EncodeError::Unavailable {
                     name: "media-foundation",
                     reason: "this build is not Windows".into(),
+                })
+            }
+        }
+        #[cfg(feature = "encode-vt")]
+        EncoderKind::VideoToolbox => {
+            #[cfg(target_os = "macos")]
+            {
+                Ok(Box::new(videotoolbox::VideoToolboxEncoder::new(settings)?))
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                Err(EncodeError::Unavailable {
+                    name: "videotoolbox",
+                    reason: "this build is not macOS".into(),
                 })
             }
         }
