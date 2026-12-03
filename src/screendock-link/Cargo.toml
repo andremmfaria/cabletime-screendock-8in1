@@ -133,7 +133,13 @@ encode-mf = []
 # only the `cfg(target_os = "macos")` encoder module needs a Mac host (or the macos-encode-vt
 # CI job) to run.
 encode-vt = []
-transport-hidapi = []
+# Also turns on screendock-testkit's own transport-hidapi feature (forwarded back to
+# screendock-link/transport-hidapi there): tests/session's FakeDock only has a Windows backend
+# with that feature on, so enabling this feature anywhere must not leave that dev-dependency
+# behind, mismatched, and failing to compile. Only takes effect when this feature itself is
+# explicitly requested (unlike listing it under [dev-dependencies] directly, which would turn
+# it on for every build regardless of this feature).
+transport-hidapi = ["screendock-testkit/transport-hidapi"]
 
 [dev-dependencies]
 tempfile = { workspace = true }
